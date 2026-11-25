@@ -3,91 +3,143 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#ffffff" />
-  <title>Products — Nitecap</title>
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="theme-color" content="#1F2837" />
+  <title>Flavours — Nitecap</title>
+  <meta name="description" content="The Nitecap lineup: five ready-to-drink cocktails and one mocktail." />
+  <link rel="icon" href="brand/icon-on-light.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script>(function(d){d.classList.add('js');try{if(sessionStorage.getItem('nc-nav')){d.classList.add('is-entering');sessionStorage.removeItem('nc-nav')}}catch(e){}setTimeout(function(){if(!window.__nc)d.classList.add('is-ready','no-js-fallback')},3500)})(document.documentElement);</script>
+  <noscript><style>.loader{display:none}[data-reveal],.footer-logo img{opacity:1!important;transform:none!important}</style></noscript>
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
-<body class="page-white">
-  <nav class="site-nav" aria-label="Main">
-    <a href="index.html" class="nav-brand">
-      <img src="nitecap-logo.jpg" alt="Nitecap" />
-    </a>
-    <div class="nav-links">
-      <a href="products.html" class="active">Products</a>
-      <a href="stores.html">Where to Buy</a>
-      <a href="events.html">Events</a>
-      <a class="nav-cta" href="https://wa.me/2349068555148?text=Hi%20Nitecap%21%20I%27d%20like%20to%20place%20an%20order.">Order on WhatsApp</a>
-    </div>
-  </nav>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="loader" aria-hidden="true">
+    <div class="ld-panel" style="--c:#e4e9be;--i:0"><span class="ld-word">Mojito</span><img src="mojito-mood.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#fbda68;--i:1"><span class="ld-word">Pine</span><img src="pineapple-express.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#d76a75;--i:2"><span class="ld-word">Rush</span><img src="strawberry-bliss.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#eec5a1;--i:3"><span class="ld-word">Passion</span><img src="pornstar-martini.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#e8c799;--i:4"><span class="ld-word">Nite</span><img src="long-island.jpg" alt="" /></div>
+    <div class="ld-panel ld-final" style="--i:5"><img src="brand/logo-stacked-on-dark.svg" alt="" /></div>
+    <span class="loader-count">000</span>
+  </div>
+  <div class="curtain" aria-hidden="true"><img src="brand/icon-on-dark.svg" alt="" /></div>
+  <div class="cursor" aria-hidden="true"><span class="cursor-label"></span></div>
+  <div class="progress" aria-hidden="true"></div>
 
-  <header class="page-hero">
-    <p class="eyebrow">The lineup</p>
-    <h1>Pick your kind of trouble</h1>
-    <p>Ready-to-drink cocktails and one seriously good mocktail. Consistent, chilled, and ready when you are.</p>
+  <header class="nav">
+    <a class="nav-logo" href="index.html" aria-label="Nitecap home"><img class="logo-dark" src="brand/logo-wide-on-dark.svg" alt="Nitecap" /><img class="logo-light" src="brand/logo-wide-on-light.svg" alt="" /></a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="products.html" class="is-active" aria-current="page"><span class="roll" data-t="Flavours">Flavours</span></a>
+      <a href="events.html"><span class="roll" data-t="Events">Events</span></a>
+      <a href="stores.html"><span class="roll" data-t="Where to buy">Where to buy</span></a>
+    </nav>
+    <a class="btn nav-cta" data-order data-magnetic="0.25" href="https://wa.me/2349068555148">
+      <svg class="wa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.1A8.5 8.5 0 1 1 7.9 19.4z"/><path d="M9.2 8.6c.2 2.9 2.6 5.5 5.7 6l1-1.4-1.9-1-.9.7a4 4 0 0 1-1.9-1.9l.7-.9-1-1.9z"/></svg>
+      Order on WhatsApp
+    </a>
+    <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
   </header>
 
-  <section class="products-section" aria-label="Flavours">
-    <div class="products-grid">
-      <article class="product-card">
-        <img src="mojito-mood.jpg" alt="Mojito Mood" />
-        <div class="info">
-          <div class="type">Cocktail</div>
-          <h3>Mojito Mood</h3>
-          <p>A refreshing, minty mojito-inspired cocktail.</p>
-        </div>
-      </article>
-
-      <article class="product-card">
-        <img src="pineapple-express.jpg" alt="Pine Express" />
-        <div class="info">
-          <div class="type">Cocktail</div>
-          <h3>Pine Express</h3>
-          <p>A tropical pineapple-forward cocktail with a smooth, refreshing finish.</p>
-        </div>
-      </article>
-
-      <article class="product-card">
-        <img src="strawberry-bliss.jpg" alt="Strawberry Rush" />
-        <div class="info">
-          <div class="type">Cocktail</div>
-          <h3>Strawberry Rush</h3>
-          <p>A fruity strawberry cocktail with a sweet, vibrant taste.</p>
-        </div>
-      </article>
-
-      <article class="product-card">
-        <img src="pornstar-martini.jpg" alt="Passion Star" />
-        <div class="info">
-          <div class="type">Cocktail</div>
-          <h3>Passion Star</h3>
-          <p>A boldly fruity passionfruit cocktail inspired by the classic Pornstar Martini.</p>
-        </div>
-      </article>
-
-      <article class="product-card">
-        <img src="long-island.jpg" alt="Long Nite" />
-        <div class="info">
-          <div class="type">Cocktail</div>
-          <h3>Long Nite</h3>
-          <p>A bold, citrus-forward cocktail made for the long night.</p>
-        </div>
-      </article>
-
-      <article class="product-card">
-        <img src="strawberry-bliss.jpg" alt="Strawberry Bliss" />
-        <div class="info">
-          <div class="type mocktail">Mocktail</div>
-          <h3>Strawberry Bliss</h3>
-          <p>A sweet, fruity strawberry mocktail with a refreshing finish.</p>
-        </div>
-      </article>
+  <div class="menu" id="menu">
+    <nav aria-label="Mobile">
+      <a href="index.html"><span class="roll" data-t="Home">Home</span></a>
+      <a href="products.html"><span class="roll" data-t="Flavours">Flavours</span></a>
+      <a href="events.html"><span class="roll" data-t="Events">Events</span></a>
+      <a href="stores.html"><span class="roll" data-t="Where to buy">Where to buy</span></a>
+    </nav>
+    <a class="btn btn-whip btn-lg" data-order href="https://wa.me/2349068555148" style="align-self:flex-start">Order on WhatsApp <span class="arrow">→</span></a>
+    <div class="menu-foot">
+      <a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a>
+      <a href="https://instagram.com/nitecapcocktail" target="_blank" rel="noopener">Instagram</a>
+      <span>Lagos, Nigeria</span>
     </div>
-  </section>
+  </div>
 
-  <footer class="site-footer">
-    <a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a>
-    · <a href="https://instagram.com/nitecapcocktail" target="_blank" rel="noopener">@nitecapcocktail</a>
-    · <a href="stores.html">Where to buy</a>
+  <main id="main">
+    <section class="page-hero with-photo" aria-labelledby="ph">
+      <div>
+        <h1 id="ph" data-split>Pick your kind <span class="lite">of trouble.</span></h1>
+        <p class="lede" data-reveal style="--d:.3">Ready-to-drink cocktails and one seriously good mocktail. Consistent, chilled and ready when you are. Tap any can to order it on WhatsApp.</p>
+      </div>
+      <div class="hero-photo" data-reveal="scale" style="--d:.2"><img src="photos/stack-and-bag.jpg" alt="Stacked Nitecap cans next to a branded gift bag" /></div>
+    </section>
+    <div class="marquees" aria-hidden="true">
+      <div class="marquee">
+        <div class="marquee-track">Mojito Mood <img src="brand/icon-on-dark.svg" alt="" /> Pine Express <img src="brand/icon-on-dark.svg" alt="" /> Strawberry Rush <img src="brand/icon-on-dark.svg" alt="" /> Passion Star <img src="brand/icon-on-dark.svg" alt="" /> Long Nite <img src="brand/icon-on-dark.svg" alt="" /> Strawberry Bliss <img src="brand/icon-on-dark.svg" alt="" /></div>
+        <div class="marquee-track">Mojito Mood <img src="brand/icon-on-dark.svg" alt="" /> Pine Express <img src="brand/icon-on-dark.svg" alt="" /> Strawberry Rush <img src="brand/icon-on-dark.svg" alt="" /> Passion Star <img src="brand/icon-on-dark.svg" alt="" /> Long Nite <img src="brand/icon-on-dark.svg" alt="" /> Strawberry Bliss <img src="brand/icon-on-dark.svg" alt="" /></div>
+      </div>
+    </div>
+    <section class="section on-light" aria-label="All flavours">
+      <div class="filters" role="group" aria-label="Filter flavours">
+        <button class="filter is-active" type="button" data-filter="all" aria-pressed="true">All<sup>06</sup></button>
+        <button class="filter" type="button" data-filter="cocktail" aria-pressed="false">Cocktails<sup>05</sup></button>
+        <button class="filter" type="button" data-filter="mocktail" aria-pressed="false">Mocktails<sup>01</sup></button>
+      </div>
+      <div class="grid-cards">
+        <a class="card" data-kind="cocktail" data-order="Mojito Mood" data-cursor="Order" href="https://wa.me/2349068555148" style="--d:0.00" data-reveal>
+          <span class="card-num">01</span><span class="card-kind">Cocktail</span>
+          <div class="card-media"><img src="mojito-mood.jpg" alt="Nitecap Mojito Mood can" loading="lazy" /></div>
+          <div class="card-body"><h3>Mojito Mood</h3><p>A refreshing, minty mojito-inspired cocktail. Mint, lime, a cool finish.</p><span class="card-order">Order this <span>→</span></span></div>
+        </a>
+        <a class="card" data-kind="cocktail" data-order="Pine Express" data-cursor="Order" href="https://wa.me/2349068555148" style="--d:0.08" data-reveal>
+          <span class="card-num">02</span><span class="card-kind">Cocktail</span>
+          <div class="card-media"><img src="pineapple-express.jpg" alt="Nitecap Pine Express can" loading="lazy" /></div>
+          <div class="card-body"><h3>Pine Express</h3><p>A tropical pineapple-forward cocktail with a smooth, refreshing finish.</p><span class="card-order">Order this <span>→</span></span></div>
+        </a>
+        <a class="card" data-kind="cocktail" data-order="Strawberry Rush" data-cursor="Order" href="https://wa.me/2349068555148" style="--d:0.16" data-reveal>
+          <span class="card-num">03</span><span class="card-kind">Cocktail</span>
+          <div class="card-media"><img src="strawberry-bliss.jpg" alt="Nitecap Strawberry Rush can" loading="lazy" /></div>
+          <div class="card-body"><h3>Strawberry Rush</h3><p>A fruity strawberry cocktail with a sweet, vibrant taste.</p><span class="card-order">Order this <span>→</span></span></div>
+        </a>
+        <a class="card" data-kind="cocktail" data-order="Passion Star" data-cursor="Order" href="https://wa.me/2349068555148" style="--d:0.00" data-reveal>
+          <span class="card-num">04</span><span class="card-kind">Cocktail</span>
+          <div class="card-media"><img src="photos/passion-star-studio.jpg" alt="Nitecap Passion Star can" loading="lazy" /></div>
+          <div class="card-body"><h3>Passion Star</h3><p>A boldly fruity passionfruit cocktail inspired by the classic Pornstar Martini.</p><span class="card-order">Order this <span>→</span></span></div>
+        </a>
+        <a class="card" data-kind="cocktail" data-order="Long Nite" data-cursor="Order" href="https://wa.me/2349068555148" style="--d:0.08" data-reveal>
+          <span class="card-num">05</span><span class="card-kind">Cocktail</span>
+          <div class="card-media"><img src="long-island.jpg" alt="Nitecap Long Nite can" loading="lazy" /></div>
+          <div class="card-body"><h3>Long Nite</h3><p>A bold, citrus-forward cocktail made for the long night.</p><span class="card-order">Order this <span>→</span></span></div>
+        </a>
+        <a class="card" data-kind="mocktail" data-order="Strawberry Bliss (mocktail)" data-cursor="Order" href="https://wa.me/2349068555148" style="--d:0.16" data-reveal>
+          <span class="card-num">06</span><span class="card-kind">Mocktail</span>
+          <div class="card-media"><img src="strawberry-bliss.jpg" alt="Nitecap Strawberry Bliss can" loading="lazy" /></div>
+          <div class="card-body"><h3>Strawberry Bliss</h3><p>A sweet, fruity strawberry mocktail with a refreshing finish. Zero alcohol.</p><span class="card-order">Order this <span>→</span></span></div>
+        </a>
+      </div>
+    </section>
+    <div class="band-wrap">
+      <section class="cta-band" data-reveal>
+        <div>
+          <h2>Mix &amp; match. <span class="lite">₦5,000 a can.</span></h2>
+          <p>Build a box of any flavours and we'll confirm availability and delivery on WhatsApp.</p>
+        </div>
+        <a class="btn btn-whip btn-lg" data-order href="https://wa.me/2349068555148" data-magnetic>Order on WhatsApp <span class="arrow">→</span></a>
+      </section>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-cta">
+      <h2 data-split>Make it <br /><span class="lite">a Nitecap.</span></h2>
+      <a class="orb" data-order data-magnetic="0.4" href="https://wa.me/2349068555148" aria-label="Order on WhatsApp">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><defs><path id="orbc" d="M60,60 m-50,0 a50,50 0 1,1 100,0 a50,50 0 1,1 -100,0"/></defs><text><textPath href="#orbc" textLength="310" lengthAdjust="spacing">Order on WhatsApp · Order on WhatsApp ·</textPath></text></svg>
+        <svg class="wa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.1A8.5 8.5 0 1 1 7.9 19.4z"/><path d="M9.2 8.6c.2 2.9 2.6 5.5 5.7 6l1-1.4-1.9-1-.9.7a4 4 0 0 1-1.9-1.9l.7-.9-1-1.9z"/></svg>
+      </a>
+    </div>
+    <div class="footer-grid">
+      <div><img class="footer-icon" src="brand/icon-on-dark.svg" alt="" /><p>Ready-to-drink cocktails &amp; mocktails, made in Lagos. Good drinks. Good stories. Questionable decisions.</p></div>
+      <div><h4>Explore</h4><ul><li><a href="products.html">Flavours</a></li><li><a href="events.html">Events</a></li><li><a href="stores.html">Where to buy</a></li><li><a href="order.html">Order</a></li></ul></div>
+      <div><h4>Say hi</h4><ul><li><a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a></li><li><a data-order href="https://wa.me/2349068555148">+234 906 855 5148</a></li></ul></div>
+      <div><h4>Follow</h4><ul><li><a href="https://instagram.com/nitecapcocktail" target="_blank" rel="noopener">Instagram</a></li><li><a href="https://x.com/nitecapcocktail" target="_blank" rel="noopener">X / Twitter</a></li></ul></div>
+    </div>
+    <div class="footer-logo"><img src="brand/logo-wide-on-dark.svg" alt="Nitecap" loading="lazy" /></div>
+    <div class="footer-base"><span>© 2026 Nitecap. Better than a buzz.</span><span>Please drink responsibly · 18+</span></div>
   </footer>
+
+  <script src="site.js?v=10" defer></script>
 </body>
 </html>
