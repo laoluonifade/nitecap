@@ -3,8 +3,7 @@
   const $ = id => document.getElementById(id);
   const money = kobo => new Intl.NumberFormat('en-NG', {style:'currency', currency:'NGN', maximumFractionDigits:2, minimumFractionDigits:0}).format(kobo / 100);
   let catalog, busy = false, paid = false, pending = null, requestId = crypto.randomUUID();
-  const cart = (() => { try { return JSON.parse(localStorage.getItem('nitecap-cart') || '{}'); } catch { return {}; } })();
-  function persistCart() { try { localStorage.setItem('nitecap-cart', JSON.stringify(cart)); } catch {} }
+  const cart = {};
   let pollTimer, polls = 0;
   const storage = {
     get() { try { return JSON.parse(sessionStorage.getItem('nitecap-payment') || 'null'); } catch { return null; } },
@@ -63,7 +62,7 @@
       function change(n) {
         if (pending || paid || busy) return;
         cart[p.id] = Math.min(1000, Math.max(0, Math.trunc(Number(n) || 0)));
-        input.value = cart[p.id]; requestId = crypto.randomUUID(); persistCart(); drawCart();
+        input.value = cart[p.id]; requestId = crypto.randomUUID(); drawCart();
       }
       minus.addEventListener('click', () => change(Number(input.value)-1));
       plus.addEventListener('click', () => change(Number(input.value)+1));
@@ -77,7 +76,7 @@
     try {
       const result = await api('/api/verify', {reference:pending.reference});
       if (result.status === 'paid') {
-        paid = true; clearTimeout(pollTimer); pending.amount = result.amount; storage.set(pending); localStorage.removeItem('nitecap-cart');
+        paid = true; clearTimeout(pollTimer); pending.amount = result.amount; storage.set(pending);
         status(`Payment confirmed. Your Nitecap order is received! Order total: ${money(result.amount)}. Paid including Paystack fees: ${money(result.charged_amount || result.amount)}. Reference: ${result.reference}. Keep this reference for any questions about delivery.`);
         $('check-payment').hidden = true; $('new-order').hidden = false;
       } else {
@@ -94,7 +93,7 @@
   $('checkout-form').addEventListener('input', () => { if (!pending) requestId = crypto.randomUUID(); });
   $('fulfilment').addEventListener('change', drawCart);
   $('check-payment').onclick = check;
-  $('new-order').addEventListener('click', () => { storage.clear(); localStorage.removeItem('nitecap-cart'); location.href = 'order.html'; });
+  $('new-order').addEventListener('click', () => { storage.clear(); location.href = 'order.html'; });
   $('checkout-form').addEventListener('submit', async event => {
     event.preventDefault(); if (busy || paid) return;
     if (typeof window.PaystackPop !== 'function') { status('Paystack could not load. Please check your connection and try again.'); return; }
@@ -133,13 +132,11 @@
       pending = storage.get();
       if (pending && !/^NC-[a-f0-9]{32}$/.test(pending.reference || '')) { pending = null; storage.clear(); }
       if (pending?.items) for (const item of pending.items) cart[item.id] = item.quantity;
-      const addId = new URLSearchParams(location.search).get('add');
-      if (!pending && catalog.products.some(p => p.id === addId)) { cart[addId] = Math.min(1000, (Number(cart[addId]) || 0) + 1); persistCart(); history.replaceState(null, '', location.pathname); }
       $('fulfilment').replaceChildren();
       for (const option of catalog.fulfilment) {
         const el = document.createElement('option'); el.value = option.id; el.textContent = option.label; $('fulfilment').append(el);
       }
-      persistCart(); drawMenu(); drawCart();
+      drawMenu(); drawCart();
       $('availability').hidden = catalog.enabled;
       if (!catalog.enabled) $('availability').textContent = 'Online payments are being prepared. Browse the menu below, or email hi@nitecapcocktail.com to order.';
       const callbackReference = new URLSearchParams(location.search).get('reference');

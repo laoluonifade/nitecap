@@ -1,51 +1,97 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#1F2837" />
-<title>Order Nitecap — Cocktails & mocktails</title>
-<meta name="description" content="Build your Nitecap box and pay securely with Paystack. ₦5,000 per can." />
-<link rel="icon" href="brand/icon-on-light.svg" type="image/svg+xml" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="preconnect" href="https://fonts.gstatic.com" />
-<link rel="stylesheet" href="styles.css?v=11" />
-<link rel="stylesheet" href="checkout.css?v=2" />
-<script src="https://js.paystack.co/v2/inline.js"></script>
-<script src="checkout.js?v=2" defer></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1F2837" />
+  <title>Order on WhatsApp — Nitecap</title>
+  <meta name="description" content="Order Nitecap ready-to-drink cocktails directly on WhatsApp. ₦5,000 per can." />
+  <link rel="icon" href="brand/icon-on-light.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <script>(function(d){d.classList.add('js');try{if(sessionStorage.getItem('nc-nav')){d.classList.add('is-entering');sessionStorage.removeItem('nc-nav')}}catch(e){}setTimeout(function(){if(!window.__nc)d.classList.add('is-ready','no-js-fallback')},3500)})(document.documentElement);</script>
+  <noscript><style>.loader{display:none}[data-reveal],.footer-logo img{opacity:1!important;transform:none!important}</style></noscript>
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
-<body class="checkout-page">
-<a class="skip" href="#main">Skip to content</a>
-<header class="checkout-nav"><a href="index.html" aria-label="Nitecap home"><img src="brand/logo-wide-on-dark.svg" alt="Nitecap" /></a><a class="btn btn-whip" href="products.html">Keep exploring <span class="arrow">→</span></a></header>
-<main id="main">
-  <section class="checkout-intro"><p class="eyebrow">Nitecap direct</p><h1>Build your <span class="lite">box.</span></h1><p>Choose your cans, add delivery details, then pay securely with Paystack. Every flavour is ₦5,000 per can.</p></section>
-  <p id="availability" class="notice" role="status" hidden></p>
-  <div class="checkout-layout">
-    <section aria-labelledby="menu-title"><h2 id="menu-title">Pick your flavours</h2><div class="order-menu" id="menu" aria-live="polite"></div></section>
-    <aside class="basket" aria-labelledby="basket-title">
-      <h2 id="basket-title">Your box <span class="basket-count" aria-label="can count"><span id="cart-count">0</span> cans</span></h2>
-      <form id="checkout-form">
-        <ul id="cart-items" class="cart-items"><li>Your basket is waiting.</li></ul>
-        <dl class="totals"><div><dt>Subtotal</dt><dd id="subtotal">₦0</dd></div><div><dt>Delivery</dt><dd id="delivery-total">₦0</dd></div><div class="grand-total"><dt>Total</dt><dd id="total">₦0</dd></div></dl>
-        <fieldset id="customer-fields"><legend>Delivery details</legend>
-          <label for="name">Full name</label><input id="name" name="name" autocomplete="name" required minlength="2" maxlength="120" />
-          <label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required maxlength="254" />
-          <label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="30" />
-          <label for="fulfilment">How should we get it to you?</label><select id="fulfilment" name="fulfilment_id" required></select>
-          <div id="address-field"><label for="address">Delivery address</label><textarea id="address" name="address" autocomplete="street-address" required minlength="5" maxlength="600"></textarea></div>
-          <label for="notes">Delivery notes <span>(optional)</span></label><textarea id="notes" name="notes" maxlength="600"></textarea>
-        </fieldset>
-        <label class="age-check"><input id="age-confirmed" type="checkbox" required /><span>I confirm I am 18 or older. Please drink responsibly.</span></label>
-        <p class="privacy-note">Your order details are sent securely to Nitecap and Paystack to process payment and delivery. Paystack’s processing fee, if any, is shown in its payment window.</p>
-        <button id="pay-button" class="checkout-button" type="submit" disabled>Pay with Paystack</button>
-        <button id="check-payment" class="secondary-button" type="button" hidden>Check payment status</button>
-        <button id="new-order" class="secondary-button" type="button" hidden>Start a new order</button>
-        <p id="payment-status" role="status" aria-live="polite"></p>
-        <p class="checkout-help">Need help? <a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a></p>
-      </form>
-    </aside>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="loader" aria-hidden="true">
+    <div class="ld-panel" style="--c:#e4e9be;--i:0"><span class="ld-word">Mojito</span><img src="mojito-mood.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#fbda68;--i:1"><span class="ld-word">Pine</span><img src="pineapple-express.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#d76a75;--i:2"><span class="ld-word">Rush</span><img src="strawberry-bliss.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#eec5a1;--i:3"><span class="ld-word">Passion</span><img src="pornstar-martini.jpg" alt="" /></div>
+    <div class="ld-panel" style="--c:#e8c799;--i:4"><span class="ld-word">Nite</span><img src="long-island.jpg" alt="" /></div>
+    <div class="ld-panel ld-final" style="--i:5"><img src="brand/logo-stacked-on-dark.svg" alt="" /></div>
+    <span class="loader-count">000</span>
   </div>
-</main>
+  <div class="curtain" aria-hidden="true"><img src="brand/icon-on-dark.svg" alt="" /></div>
+  <div class="cursor" aria-hidden="true"><span class="cursor-label"></span></div>
+  <div class="progress" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="nav-logo" href="index.html" aria-label="Nitecap home"><img class="logo-dark" src="brand/logo-wide-on-dark.svg" alt="Nitecap" /><img class="logo-light" src="brand/logo-wide-on-light.svg" alt="" /></a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="products.html"><span class="roll" data-t="Flavours">Flavours</span></a>
+      <a href="events.html"><span class="roll" data-t="Events">Events</span></a>
+      <a href="stores.html"><span class="roll" data-t="Where to buy">Where to buy</span></a>
+    </nav>
+    <a class="btn nav-cta" data-order data-magnetic="0.25" href="https://wa.me/2349068555148">
+      <svg class="wa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.1A8.5 8.5 0 1 1 7.9 19.4z"/><path d="M9.2 8.6c.2 2.9 2.6 5.5 5.7 6l1-1.4-1.9-1-.9.7a4 4 0 0 1-1.9-1.9l.7-.9-1-1.9z"/></svg>
+      Order on WhatsApp
+    </a>
+    <button class="burger" type="button" aria-expanded="false" aria-controls="menu" aria-label="Open menu"><span></span><span></span></button>
+  </header>
+
+  <div class="menu" id="menu">
+    <nav aria-label="Mobile">
+      <a href="index.html"><span class="roll" data-t="Home">Home</span></a>
+      <a href="products.html"><span class="roll" data-t="Flavours">Flavours</span></a>
+      <a href="events.html"><span class="roll" data-t="Events">Events</span></a>
+      <a href="stores.html"><span class="roll" data-t="Where to buy">Where to buy</span></a>
+    </nav>
+    <a class="btn btn-whip btn-lg" data-order href="https://wa.me/2349068555148" style="align-self:flex-start">Order on WhatsApp <span class="arrow">→</span></a>
+    <div class="menu-foot">
+      <a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a>
+      <a href="https://instagram.com/nitecapcocktail" target="_blank" rel="noopener">Instagram</a>
+      <span>Lagos, Nigeria</span>
+    </div>
+  </div>
+
+  <main id="main">
+    <section class="page-hero order-hero" aria-labelledby="ph">
+      <h1 id="ph" data-split>Ready when <span class="lite">you are.</span></h1>
+      <p class="lede" data-reveal style="--d:.3">Chat with us on WhatsApp to pick your drinks and arrange delivery. We'll confirm available flavours and timing with you.</p>
+      <ol class="order-steps" data-reveal style="--d:.4">
+        <li>Message us</li><li>Pick your flavours</li><li>We deliver, cold</li>
+      </ol>
+      <div class="price-pill" data-reveal="scale" style="--d:.5"><b>₦5,000</b><span>per can</span></div>
+      <div class="hero-actions" data-reveal style="--d:.6">
+        <a class="btn btn-lg" data-order href="https://wa.me/2349068555148" data-magnetic><svg class="wa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.1A8.5 8.5 0 1 1 7.9 19.4z"/><path d="M9.2 8.6c.2 2.9 2.6 5.5 5.7 6l1-1.4-1.9-1-.9.7a4 4 0 0 1-1.9-1.9l.7-.9-1-1.9z"/></svg> Order on WhatsApp <span class="arrow">→</span></a>
+        <a class="btn btn-ghost btn-lg" href="products.html" data-magnetic>Explore the flavours</a>
+      </div>
+      <p class="order-meta" data-reveal style="--d:.7">+234 906 855 5148 · <a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a></p>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="footer-cta">
+      <h2 data-split>Make it <br /><span class="lite">a Nitecap.</span></h2>
+      <a class="orb" data-order data-magnetic="0.4" href="https://wa.me/2349068555148" aria-label="Order on WhatsApp">
+        <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><defs><path id="orbc" d="M60,60 m-50,0 a50,50 0 1,1 100,0 a50,50 0 1,1 -100,0"/></defs><text><textPath href="#orbc" textLength="310" lengthAdjust="spacing">Order on WhatsApp · Order on WhatsApp ·</textPath></text></svg>
+        <svg class="wa-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 20.5l1.3-4.1A8.5 8.5 0 1 1 7.9 19.4z"/><path d="M9.2 8.6c.2 2.9 2.6 5.5 5.7 6l1-1.4-1.9-1-.9.7a4 4 0 0 1-1.9-1.9l.7-.9-1-1.9z"/></svg>
+      </a>
+    </div>
+    <div class="footer-grid">
+      <div><img class="footer-icon" src="brand/icon-on-dark.svg" alt="" /><p>Ready-to-drink cocktails &amp; mocktails, made in Lagos. Good drinks. Good stories. Questionable decisions.</p></div>
+      <div><h4>Explore</h4><ul><li><a href="products.html">Flavours</a></li><li><a href="events.html">Events</a></li><li><a href="stores.html">Where to buy</a></li><li><a href="order.html">Order</a></li></ul></div>
+      <div><h4>Say hi</h4><ul><li><a href="mailto:hi@nitecapcocktail.com">hi@nitecapcocktail.com</a></li><li><a data-order href="https://wa.me/2349068555148">+234 906 855 5148</a></li></ul></div>
+      <div><h4>Follow</h4><ul><li><a href="https://instagram.com/nitecapcocktail" target="_blank" rel="noopener">Instagram</a></li><li><a href="https://x.com/nitecapcocktail" target="_blank" rel="noopener">X / Twitter</a></li></ul></div>
+    </div>
+    <div class="footer-logo"><img src="brand/logo-wide-on-dark.svg" alt="Nitecap" loading="lazy" /></div>
+    <div class="footer-base"><span>© 2026 Nitecap. Better than a buzz.</span><span>Please drink responsibly · 18+</span></div>
+  </footer>
+
+  <script src="site.js?v=10" defer></script>
 </body>
 </html>
