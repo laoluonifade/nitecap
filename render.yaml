@@ -9,7 +9,7 @@ services:
     staticPublishPath: apps/web/dist
     envVars:
       - key: VITE_API_URL
-        value: https://nitecap-checkout.onrender.com
+        value: https://nitecap-server.onrender.com
     headers:
       - path: /assets/*
         name: Cache-Control
@@ -28,7 +28,7 @@ services:
   # ---------- Checkout API: apps/api ----------
   - type: web
     runtime: docker
-    name: nitecap-checkout
+    name: nitecap-server
     plan: free
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .

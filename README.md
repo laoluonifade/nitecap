@@ -51,7 +51,7 @@ All six flavours cost ₦5,000 per can, with no delivery fee. Customers build a 
 [`render.yaml`](render.yaml) defines both services:
 
 - **nitecap-web**: static site built from `apps/web` (custom domain goes here). SPA rewrites and redirects from the old `.html` URLs are included.
-- **nitecap-checkout**: Docker web service built from `apps/api/Dockerfile` (free plan; sleeps after 15 min idle, wakes in ~1 min).
+- **nitecap-server**: Docker web service built from `apps/api/Dockerfile` (free plan; sleeps after 15 min idle, wakes in ~1 min).
 
 API environment variables (set in the Render dashboard):
 
@@ -65,6 +65,6 @@ API environment variables (set in the Render dashboard):
 | `FULFILMENT_OPTIONS` | Optional JSON list of delivery/pickup options |
 | `CORS_ORIGINS` | Optional extra allowed origins, comma-separated |
 
-Set the Paystack webhook to `https://nitecap-checkout.onrender.com/api/paystack/webhook`.
+Set the Paystack webhook to `https://nitecap-server.onrender.com/api/paystack/webhook`.
 
 Web build variable: `VITE_API_URL` (defaults to the Render API URL above).

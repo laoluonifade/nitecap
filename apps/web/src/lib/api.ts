@@ -1,6 +1,6 @@
 /** Thin client for the Nest checkout API. */
 const BASE =
-  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://nitecap-checkout.onrender.com' : '');
+  import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://nitecap-server.onrender.com' : '');
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number, readonly reference?: string) {
