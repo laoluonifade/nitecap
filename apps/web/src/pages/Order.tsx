@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Split, Lite } from '../components/Split';
-import { flavourById, whatsapp } from '../data/site';
+import { FLAVOURS, flavourById, whatsapp } from '../data/site';
 import { DatePicker, Select } from '../features/checkout/Pickers';
 import { AddressField } from '../features/checkout/AddressField';
 import { useCheckout, type Product, type ScheduleConfig } from '../features/checkout/useCheckout';
@@ -74,7 +74,7 @@ export default function Order() {
       <div className="grid items-start gap-[clamp(20px,3vw,44px)] px-gutter pb-[clamp(80px,10vw,140px)] min-[901px]:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
         <section aria-labelledby="menu-heading">
           <h2 id="menu-heading" className="mb-[22px] text-[clamp(26px,2.6vw,36px)]">Pick your cans</h2>
-          {co.availability.kind === 'loading' && <p className="text-clay-soft">Loading the lineup…</p>}
+          {co.availability.kind === 'loading' && <LineupLoading />}
           <div className="grid grid-cols-2 gap-[clamp(10px,1.6vw,22px)] min-[901px]:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
             {co.products.map((p, i) => (
               <ProductCard
@@ -304,6 +304,39 @@ function ProductCard({ product, index, quantity, disabled, bump, onChange }: {
         </div>
       </div>
     </article>
+  );
+}
+
+/** Placeholder cards in each flavour's colour while the catalog loads (the API can take a while to wake up). */
+function LineupLoading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 5000); return () => clearTimeout(t); }, []);
+  const bar = 'co-shimmer rounded-full bg-clay/10';
+  return (
+    <div role="status" aria-live="polite">
+      <p className="mb-4 flex items-center gap-3 text-[15px] text-clay-soft">
+        <span className="co-pour" aria-hidden="true"><i /><i /><i /></span>
+        {slow ? 'Waking up the bar, nearly there…' : 'Chilling the lineup…'}
+      </p>
+      <div className="grid grid-cols-2 gap-[clamp(10px,1.6vw,22px)] min-[901px]:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]" aria-hidden="true">
+        {FLAVOURS.map((f, i) => (
+          <div
+            key={f.id} className="co-ghost overflow-hidden rounded-brand shadow-[inset_0_0_0_1px_var(--line-light)]"
+            style={{ '--i': i, background: `color-mix(in srgb, ${f.tint} 30%, var(--whip-light))` } as CSSProperties}
+          >
+            <div className="co-shimmer relative grid aspect-square place-items-center" style={{ background: `color-mix(in srgb, ${f.tint} 75%, var(--whip-light))` }}>
+              <span className="co-can" />
+            </div>
+            <div className="space-y-2.5 px-3 pt-3.5 pb-4 min-[901px]:px-5">
+              <div className={`${bar} h-2.5 w-1/3`} />
+              <div className={`${bar} h-4 w-3/4`} />
+              <div className={`${bar} h-3 w-1/2`} />
+              <div className={`${bar} mt-3.5 h-9 w-28`} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
