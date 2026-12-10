@@ -9,7 +9,31 @@ const ENDPOINT = 'https://photon.komoot.io/api/';
 const LAGOS = { lat: 6.5244, lon: 3.3792 };
 const NIGERIA_BBOX = '2.6,4.2,14.7,13.9';
 const MIN_CHARS = 3;
-const DEBOUNCE_MS = 280;
+const DEBOUNCE_MS = 350;
+const TIMEOUT_MS = 8000;
+
+type Suggestion = ReturnType<typeof format>;
+/** shared across mounts so retyping a query is instant */
+const cache = new Map<string, Suggestion[]>();
+
+async function search(q: string): Promise<Suggestion[]> {
+  const key = q.toLowerCase();
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const url = `${ENDPOINT}?q=${encodeURIComponent(q)}&limit=6&lang=en&lat=${LAGOS.lat}&lon=${LAGOS.lon}&bbox=${NIGERIA_BBOX}`;
+  // older iOS Safari has no AbortSignal.timeout()
+  const res = await fetch(url, { signal: 'timeout' in AbortSignal ? AbortSignal.timeout(TIMEOUT_MS) : undefined });
+  if (!res.ok) throw new Error(`photon ${res.status}`);
+  const data: { features: PhotonFeature[] } = await res.json();
+  const seen = new Set<string>();
+  const list = data.features
+    .filter(f => f.properties.country === 'Nigeria')
+    .map(f => format(f.properties))
+    .filter(o => o.title && !seen.has(o.full) && seen.add(o.full))
+    .slice(0, 5);
+  cache.set(key, list);
+  return list;
+}
 
 interface PhotonFeature {
   properties: Record<string, string | undefined>;
@@ -28,42 +52,50 @@ export function AddressField({ name, inputClass, required, disabled }: {
   name: string; inputClass: string; required?: boolean; disabled?: boolean;
 }) {
   const [value, setValue] = useState('');
-  const [options, setOptions] = useState<ReturnType<typeof format>[]>([]);
+  const [options, setOptions] = useState<Suggestion[]>([]);
+  const [note, setNote] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
   const picked = useRef(false);
+  /** newest request sent / newest result shown: slow lookups are never cancelled,
+   *  so results keep arriving while people type, but an older one never replaces a newer one */
+  const sent = useRef(0);
+  const shown = useRef(0);
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
   useEffect(() => {
-    if (picked.current) { picked.current = false; return; }
+    if (picked.current) { picked.current = false; setLoading(false); return; }
     const q = value.trim();
-    if (q.length < MIN_CHARS) { setOptions([]); setLoading(false); return; }
-    const ctrl = new AbortController();
-    setLoading(true);
-    const t = setTimeout(async () => {
-      try {
-        const url = `${ENDPOINT}?q=${encodeURIComponent(q)}&limit=6&lang=en&lat=${LAGOS.lat}&lon=${LAGOS.lon}&bbox=${NIGERIA_BBOX}`;
-        const res = await fetch(url, { signal: ctrl.signal });
-        const data: { features: PhotonFeature[] } = await res.json();
-        const seen = new Set<string>();
-        const list = data.features
-          .filter(f => f.properties.country === 'Nigeria')
-          .map(f => format(f.properties))
-          .filter(o => o.title && !seen.has(o.full) && seen.add(o.full));
-        setOptions(list.slice(0, 5)); setActive(-1); setOpen(true);
-      } catch { /* aborted or offline: plain text input still works */ }
-      finally { if (!ctrl.signal.aborted) setLoading(false); }
+    if (q.length < MIN_CHARS) { setOptions([]); setNote(''); setLoading(false); shown.current = ++sent.current; return; }
+    const t = setTimeout(() => {
+      const n = ++sent.current;
+      setLoading(true);
+      search(q)
+        .then(list => {
+          if (n < shown.current || picked.current) return;
+          shown.current = n;
+          setOptions(list); setActive(-1); setOpen(true);
+          setNote(list.length ? '' : "No match yet. Keep typing, or just enter the full address.");
+        })
+        .catch(() => {
+          if (n < shown.current) return;
+          shown.current = n;
+          setOptions([]);
+          setNote("Suggestions aren't loading right now. Type the full address, that's fine.");
+        })
+        .finally(() => { if (n === sent.current) setLoading(false); });
     }, DEBOUNCE_MS);
-    return () => { clearTimeout(t); ctrl.abort(); };
+    return () => clearTimeout(t);
   }, [value]);
 
   const choose = (i: number) => {
     const o = options[i];
     if (!o) return;
     picked.current = true;
-    setValue(o.full); setOpen(false); setOptions([]);
+    shown.current = ++sent.current; // drop any lookup still in flight
+    setValue(o.full); setOpen(false); setOptions([]); setNote(''); setLoading(false);
     // tell the form something changed (new checkout request id)
     requestAnimationFrame(() => input.current?.dispatchEvent(new Event('input', { bubbles: true })));
   };
@@ -102,11 +134,14 @@ export function AddressField({ name, inputClass, required, disabled }: {
       {loading && (
         <span className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 animate-spin rounded-full border-2 border-whip/25 border-t-whip" aria-hidden="true" />
       )}
+      {note && !showList && value.trim().length >= MIN_CHARS && (
+        <p className="mt-1.5 text-xs text-whip-dim" role="status">{note}</p>
+      )}
       {showList && (
         <ul
           id={listId}
           role="listbox"
-          className="absolute inset-x-0 top-[calc(100%+6px)] z-20 overflow-hidden rounded-xl bg-whip text-clay shadow-[0_20px_40px_rgb(0_0_0/35%)]"
+          className="absolute inset-x-0 top-[calc(100%+6px)] z-[140] overflow-hidden rounded-xl bg-whip text-clay shadow-[0_20px_40px_rgb(0_0_0/35%)]"
         >
           {options.map((o, i) => (
             <li
