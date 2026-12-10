@@ -65,11 +65,6 @@
   }
   .ld-final { background: var(--clay); }
   .ld-final img { width: min(260px, 56vw); aspect-ratio: auto; mask-image: none; transform: scale(.7); opacity: 0; animation-name: ldLogo; }
-  .loader-count {
-    position: absolute; z-index: 2; bottom: 28px; right: var(--gutter);
-    font-size: 13px; font-weight: 600; letter-spacing: .12em; font-variant-numeric: tabular-nums;
-    color: var(--whip); mix-blend-mode: difference;
-  }
   html.is-ready .loader { transform: translateY(-100%); transition: transform .9s var(--ease-in-out); }
 
   /* ---------- Route curtain ---------- */

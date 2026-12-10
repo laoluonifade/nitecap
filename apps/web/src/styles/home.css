@@ -180,7 +180,25 @@
     /* the card in the middle grows, neighbours recede */
     .lineup-track .card, .lineup-track .card-end { transform: scale(.9); opacity: .55; }
     .lineup-track .is-center { transform: none; opacity: 1; }
+    /* swipe instead of scroll-jacking */
+    .lineup-pin { position: static; height: auto; padding: 96px 0 56px; }
+    .lineup-track {
+      overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none;
+      padding: 0 calc((100% - min(74vw, 330px)) / 2) 20px; transform: none !important;
+    }
+    .lineup-track::-webkit-scrollbar { display: none; }
+    .lineup-track .card, .lineup-track .card-end { scroll-snap-align: center; }
+    .lineup-count { display: flex; align-items: center; gap: 14px; }
+    .lineup-swipe {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px;
+      background: var(--clay); color: var(--whip); font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+      transition: opacity .4s, transform .4s var(--ease-out);
+    }
+    .lineup-swipe .arrow { display: inline-block; animation: swipeNudge 1.4s var(--ease-in-out) infinite; }
+    .lineup-swipe.is-gone { opacity: 0; transform: translateX(8px); pointer-events: none; }
   }
+  @media (min-width: 901px) { .lineup-swipe { display: none; } }
+  @keyframes swipeNudge { 50% { transform: translateX(4px); } }
   @media (prefers-reduced-motion: reduce) {
     .lineup-pin { position: static; height: auto; padding: 100px 0 80px; }
     .lineup-track { overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 20px; transform: none !important; }

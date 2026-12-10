@@ -61,7 +61,7 @@ export default function Flavours() {
       <CtaBand>
         <div>
           <h2>Mix &amp; match. <span className="lite">₦5,000 a can.</span></h2>
-          <p className="mt-3.5 max-w-[440px]">Build a box of any flavours and pay securely with Paystack. We'll deliver it cold.</p>
+          <p className="mt-3.5 max-w-[440px]">Build a box of any flavours and pay securely with Paystack. We'll bring it to you.</p>
         </div>
         <Link className="btn btn-whip btn-lg" to="/order" data-magnetic>Order now <Arrow /></Link>
       </CtaBand>

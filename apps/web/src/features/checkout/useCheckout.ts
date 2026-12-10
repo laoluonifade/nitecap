@@ -105,7 +105,8 @@ export function useCheckout() {
         const data = await api<Catalog>('/api/catalog');
         if (cancelled) return;
         setCatalog(data);
-        setFulfilmentId(data.fulfilment[0]?.id ?? '');
+        // several zones: make the customer pick one rather than defaulting to the cheapest
+        setFulfilmentId(data.fulfilment.length === 1 ? data.fulfilment[0].id : '');
         setAvailability({ kind: data.enabled ? 'ready' : 'disabled' });
 
         let restored = storage.get();

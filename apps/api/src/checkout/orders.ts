@@ -15,7 +15,7 @@ const CATALOG = new Map(PRODUCTS.map((p) => [p[0], p] as const));
 export const PRICE = 500000;
 
 const DEFAULT_FULFILMENT =
-  '[{"id":"delivery","label":"Delivery — no delivery fee","fee_naira":0,"requires_address":true}]';
+  '[{"id":"lagos-mainland","label":"Lagos Mainland — ₦3,500","fee_naira":3500,"requires_address":true},{"id":"lagos-mainland-outskirts","label":"Lagos Mainland outskirts — ₦10,000","fee_naira":10000,"requires_address":true},{"id":"lagos-island","label":"Lagos Island — ₦5,000","fee_naira":5000,"requires_address":true},{"id":"lagos-island-outskirts","label":"Lagos Island outskirts — ₦7,000","fee_naira":7000,"requires_address":true},{"id":"nationwide","label":"Nationwide (outside Lagos) — ₦15,000","fee_naira":15000,"requires_address":true}]';
 
 export interface FulfilmentOption extends Dict {
   id: string;

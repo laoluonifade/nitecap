@@ -63,6 +63,18 @@
     content: counter(s); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
     background: var(--clay); color: var(--whip); font-size: 13px; font-weight: 700;
   }
+  /* phones: a three-step strip — numbered dots joined by a line, labels underneath */
+  @media (max-width: 600px) {
+    .order-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; width: 100%; max-width: 420px; }
+    .order-steps li {
+      position: relative; flex-direction: column; gap: 8px; padding: 0 4px; box-shadow: none;
+      text-align: center; font-size: 13px; line-height: 1.3;
+    }
+    .order-steps li::before { position: relative; z-index: 1; width: 34px; height: 34px; box-shadow: 0 0 0 5px var(--whip); }
+    .order-steps li + li::after {
+      content: ''; position: absolute; top: 17px; right: 50%; width: 100%; height: 1.5px; background: var(--line-light);
+    }
+  }
 
   /* checkout */
   .co-card { animation: coIn .8s var(--ease-out) both; animation-delay: calc(var(--i) * 70ms); }
@@ -76,4 +88,5 @@
 @keyframes coIn { from { opacity: 0; transform: translateY(40px) scale(.96); } }
 @keyframes coBump { 40% { transform: scale(1.03) rotate(-.6deg); } }
 @keyframes coLine { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 @keyframes coBar { 40% { transform: scale(1.04); } }

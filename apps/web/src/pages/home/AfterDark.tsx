@@ -15,7 +15,7 @@ const COLUMNS: { speed: number; shots: Shot[] }[] = [
   ] },
   { speed: 0.12, shots: [
     { src: '/photos/after-dark-table.jpg', alt: 'Nitecap cans on a dark table', ar: '3/4', time: '22:15', caption: 'The second round.' },
-    { src: '/photos/box-of-cans.jpg', alt: 'A box of Nitecap cans with branded wrapping', ar: '1/1', time: '20:00', caption: 'Delivered cold.' },
+    { src: '/photos/box-of-cans.jpg', alt: 'A box of Nitecap cans with branded wrapping', ar: '1/1', time: '20:00', caption: 'Delivered to the door.' },
   ] },
 ];
 

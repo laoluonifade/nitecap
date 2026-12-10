@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Split, Lite } from '../components/Split';
 import { flavourById, whatsapp } from '../data/site';
+import { DatePicker, Select } from '../features/checkout/Pickers';
+import { AddressField } from '../features/checkout/AddressField';
 import { useCheckout, type Product, type ScheduleConfig } from '../features/checkout/useCheckout';
 import { useTitle } from '../hooks/useTitle';
 import { money } from '../lib/api';
@@ -11,17 +13,29 @@ const input =
   'transition placeholder:text-whip/40 focus:bg-whip/15 focus:shadow-[inset_0_0_0_2px_var(--whip)] focus:outline-none';
 
 export default function Order() {
-  useTitle('Order — Nitecap', 'Order Nitecap online and pay securely with Paystack. ₦5,000 per can, no delivery fee.');
+  useTitle('Order — Nitecap', 'Order Nitecap online and pay securely with Paystack. ₦5,000 per can, delivery across Nigeria from ₦3,500.');
   const co = useCheckout();
-  const [basketVisible, setBasketVisible] = useState(false);
   const [when, setWhen] = useState<'asap' | 'scheduled'>('asap');
-  const basket = useRef<HTMLElement>(null);
+  const mobile = useMediaQuery('(max-width: 900px)');
+  const [drawer, setDrawer] = useState(false);
+  const drawerOpen = mobile && drawer;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
 
+  // mobile basket: a panel that slides in from the right; lock the page behind it
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => setBasketVisible(e.isIntersecting), { threshold: 0.15 });
-    if (basket.current) io.observe(basket.current);
-    return () => io.disconnect();
-  }, []);
+    if (!drawerOpen) return;
+    document.body.style.overflow = 'hidden';
+    heading.current?.focus({ preventScroll: true });
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false); };
+    document.addEventListener('keydown', esc);
+    return () => { document.body.style.overflow = ''; document.removeEventListener('keydown', esc); };
+  }, [drawerOpen]);
+  const closeDrawer = () => { setDrawer(false); opener.current?.focus({ preventScroll: true }); };
+
+  // back from Paystack (or a resumed payment): show the basket so the status is visible
+  const hasPending = !!co.pending;
+  useEffect(() => { if (hasPending) setDrawer(true); }, [hasPending]);
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -29,23 +43,23 @@ export default function Order() {
     const get = (k: string) => String(data.get(k) ?? '');
     co.submit({
       name: get('name'), email: get('email'), phone: get('phone'), fulfilment_id: get('fulfilment_id'),
-      address: get('address'), notes: get('notes'), age_confirmed: data.get('age_confirmed') === 'on',
+      address: [get('address_unit'), get('address')].map(v => v.trim()).filter(Boolean).join(', '), notes: get('notes'), age_confirmed: data.get('age_confirmed') === 'on',
       schedule: when === 'scheduled' ? { date: get('delivery_date'), window: get('delivery_window') } : null,
     });
   };
 
   const lines = co.products.filter(p => co.cart[p.id]);
-  const showBar = (co.count > 0 || !!co.pending) && !basketVisible;
+  const showBar = (co.count > 0 || !!co.pending) && !drawerOpen;
 
   return (
     <div className="bg-whip text-clay">
       <section className="page-hero on-light !border-b-0 !pb-[clamp(30px,4vw,50px)]" aria-labelledby="ph">
         <Split as="h1" id="ph">Ready when <Lite>you are.</Lite></Split>
         <p className="lede" data-reveal style={{ '--d': 0.3 } as CSSProperties}>
-          Pick your cans, tell us where to bring them, and pay securely with Paystack. ₦5,000 per can, no delivery fee.
+          Pick your cans, tell us where to bring them, and pay securely with Paystack. ₦5,000 per can, delivery from ₦3,500 depending on where you are.
         </p>
         <ol className="order-steps mt-[30px]" data-reveal style={{ '--d': 0.4 } as CSSProperties}>
-          <li>Pick your flavours</li><li>Pay with Paystack</li><li>We deliver, cold</li>
+          <li>Pick your flavours</li><li>Pay with Paystack</li><li>We deliver to you</li>
         </ol>
       </section>
 
@@ -73,12 +87,36 @@ export default function Order() {
           </div>
         </section>
 
+        {/* mobile: dim the page behind the basket panel */}
+        <div
+          aria-hidden="true"
+          onClick={closeDrawer}
+          className={`fixed inset-0 z-[125] bg-clay/50 backdrop-blur-[2px] transition-opacity duration-500 min-[901px]:hidden ${drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        />
         <aside
-          id="basket" ref={basket} aria-labelledby="basket-heading"
-          className="scroll-mt-5 rounded-brand bg-clay p-[clamp(22px,2.2vw,32px)] text-whip shadow-[0_40px_80px_-40px_color-mix(in_srgb,var(--clay)_60%,transparent)] min-[901px]:sticky min-[901px]:top-[100px]"
+          id="basket" aria-labelledby="basket-heading"
+          role={mobile ? 'dialog' : undefined}
+          aria-modal={mobile ? drawerOpen : undefined}
+          inert={mobile && !drawerOpen}
+          className={
+            'bg-clay text-whip ' +
+            // desktop: sticky card beside the cans
+            'min-[901px]:sticky min-[901px]:top-[100px] min-[901px]:rounded-brand min-[901px]:p-[clamp(22px,2.2vw,32px)] min-[901px]:shadow-[0_40px_80px_-40px_color-mix(in_srgb,var(--clay)_60%,transparent)] ' +
+            // mobile: full-height panel that slides in from the right
+            'max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:right-0 max-[900px]:z-[130] max-[900px]:w-full max-[900px]:max-w-[480px] max-[900px]:overflow-y-auto max-[900px]:overscroll-contain max-[900px]:px-5 max-[900px]:pt-4 max-[900px]:pb-10 ' +
+            'max-[900px]:shadow-[-30px_0_60px_rgb(0_0_0/30%)] max-[900px]:transition-transform max-[900px]:duration-[650ms] max-[900px]:ease-[cubic-bezier(.16,1,.3,1)] ' +
+            (drawerOpen ? 'max-[900px]:translate-x-0' : 'max-[900px]:translate-x-full')
+          }
         >
+          {/* mobile header: back to the cans */}
+          <div className="sticky top-0 z-10 -mx-5 mb-2 flex items-center gap-3 bg-clay px-5 py-2 min-[901px]:hidden">
+            <button type="button" onClick={closeDrawer} className="grid size-11 place-items-center rounded-full shadow-[inset_0_0_0_1.5px_var(--line-dark)]" aria-label="Back to the cans">
+              <svg className="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <span className="text-sm text-whip-dim">Keep shopping</span>
+          </div>
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="basket-heading" className="mb-[18px] text-[clamp(26px,2.6vw,36px)]">Your basket</h2>
+            <h2 id="basket-heading" ref={heading} tabIndex={-1} className="mb-[18px] text-[clamp(26px,2.6vw,36px)] focus:outline-none">Your basket</h2>
             <span className="caps text-[13px] tracking-[.1em] text-whip-dim">{co.count} cans</span>
           </div>
 
@@ -95,7 +133,7 @@ export default function Order() {
 
           <dl className="mt-[18px] mb-[26px] text-[15px] text-whip-dim [&>div]:my-2 [&>div]:flex [&>div]:justify-between">
             <div><dt>Subtotal</dt><dd>{money(co.subtotal)}</dd></div>
-            <div><dt>Delivery</dt><dd>{money(co.fee)}</dd></div>
+            <div><dt>Delivery</dt><dd>{co.option ? money(co.fee) : 'Choose area'}</dd></div>
             <div className="serif !mt-3.5 border-t border-line-dark pt-3.5 text-[28px] font-semibold text-whip"><dt>Total</dt><dd>{money(co.total)}</dd></div>
           </dl>
 
@@ -106,12 +144,17 @@ export default function Order() {
               <label className={field}><span>Email</span><input className={input} name="email" type="email" autoComplete="email" maxLength={254} required /></label>
               <label className={field}><span>Phone number</span><input className={input} name="phone" type="tel" autoComplete="tel" maxLength={30} required /></label>
               {co.fulfilment.length > 1 ? (
-                <label className={field}>
-                  <span>Delivery or pickup</span>
-                  <select className={`${input} [&>option]:text-clay`} name="fulfilment_id" required value={co.fulfilmentId} onChange={e => co.setFulfilmentId(e.target.value)}>
-                    {co.fulfilment.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
-                  </select>
-                </label>
+                <>
+                  <Select
+                    className={field} label="Delivery area" name="fulfilment_id" required placeholder="Choose your delivery area"
+                    value={co.fulfilmentId} onChange={co.setFulfilmentId}
+                    options={co.fulfilment.map(o => {
+                      const [area, price] = o.label.split(' — ');
+                      return { value: o.id, label: price ? area : o.label, hint: price };
+                    })}
+                  />
+                  <small className="mt-1.5 block text-xs text-whip-dim">We deliver within Nigeria only.</small>
+                </>
               ) : (
                 // one option only: show it as a fact, not a choice
                 <div className={field}>
@@ -124,10 +167,16 @@ export default function Order() {
                 </div>
               )}
               {co.option?.requires_address !== false && (
-                <label className={field}>
-                  <span>Delivery address</span>
-                  <textarea className={`${input} min-h-[76px] resize-y`} name="address" autoComplete="street-address" placeholder="Street address, area and city" minLength={5} maxLength={600} required />
-                </label>
+                <>
+                  <label className={field}>
+                    <span>Delivery address</span>
+                    <AddressField name="address" inputClass={`${input} pr-10`} required disabled={co.locked} />
+                  </label>
+                  <label className={field}>
+                    <span>House no., flat or landmark <em className="not-italic opacity-70">(optional)</em></span>
+                    <input className={input} name="address_unit" maxLength={110} placeholder="e.g. Flat 3, blue gate opposite the church" />
+                  </label>
+                </>
               )}
               {co.schedule && (
                 <WhenPicker
@@ -160,15 +209,16 @@ export default function Order() {
         </aside>
       </div>
 
-      {/* mobile: floating basket summary */}
-      <a
-        href="#basket" aria-label="View basket"
-        className={`fixed inset-x-3 bottom-3 z-60 flex items-center gap-3.5 rounded-full bg-clay px-[18px] py-3.5 text-[15px] text-whip no-underline shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--whip)_40%,transparent),0_18px_40px_rgb(0_0_0/30%)] transition-transform duration-[600ms] ease-spring min-[901px]:hidden ${showBar ? '' : 'translate-y-[140%]'}`}
+      {/* mobile: floating basket summary — opens the basket panel */}
+      <button
+        ref={opener} type="button" onClick={() => setDrawer(true)} aria-label={`Checkout: ${co.count} cans, ${money(co.total)}`}
+        aria-controls="basket" aria-expanded={drawerOpen}
+        className={`fixed inset-x-3 bottom-3 z-60 flex items-center gap-3.5 rounded-full bg-clay px-[18px] py-3.5 text-left text-[15px] text-whip shadow-[0_0_0_1.5px_color-mix(in_srgb,var(--whip)_40%,transparent),0_18px_40px_rgb(0_0_0/30%)] transition-transform duration-[600ms] ease-spring min-[901px]:hidden ${showBar ? '' : 'translate-y-[140%]'}`}
       >
         <span><b className="serif text-lg">{co.count}</b> cans</span>
         <span>{money(co.total)}</span>
         <span className="ml-auto font-semibold">Checkout →</span>
-      </a>
+      </button>
     </div>
   );
 }
@@ -180,6 +230,7 @@ function WhenPicker({ config, when, setWhen, pickup, disabled }: {
     { id: 'asap', title: 'As soon as possible', sub: pickup ? "We'll message you when it's ready" : 'We\'ll confirm the time with you' },
     { id: 'scheduled', title: 'Schedule it', sub: 'Pick a date & time — great for events' },
   ] as const;
+  const [slot, setSlot] = useState(config.windows[0]?.id ?? '');
   return (
     <fieldset className="mt-3.5 min-w-0">
       <legend className="mb-1.5 text-[13px] text-whip-dim">{pickup ? 'When will you collect?' : 'When should we deliver?'}</legend>
@@ -197,16 +248,11 @@ function WhenPicker({ config, when, setWhen, pickup, disabled }: {
       </div>
       {when === 'scheduled' && (
         <div className="co-line mt-1 grid grid-cols-1">
-          <label className={field}>
-            <span>Date</span>
-            <input className={`${input} [color-scheme:dark]`} type="date" name="delivery_date" required min={config.earliest} max={config.latest} defaultValue={config.earliest} />
-          </label>
-          <label className={field}>
-            <span>Time</span>
-            <select className={`${input} [&>option]:text-clay`} name="delivery_window" required defaultValue={config.windows[0]?.id}>
-              {config.windows.map(w => <option key={w.id} value={w.id}>{w.label}</option>)}
-            </select>
-          </label>
+          <DatePicker className={field} label="Date" name="delivery_date" required min={config.earliest} max={config.latest} defaultValue={config.earliest} />
+          <Select
+            className={field} label="Time" name="delivery_window" required
+            value={slot} onChange={setSlot} options={config.windows.map(w => ({ value: w.id, label: w.label }))}
+          />
         </div>
       )}
     </fieldset>
@@ -259,4 +305,15 @@ function ProductCard({ product, index, quantity, disabled, bump, onChange }: {
       </div>
     </article>
   );
+}
+
+function useMediaQuery(query: string) {
+  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatches(mq.matches);
+    on(); mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return matches;
 }

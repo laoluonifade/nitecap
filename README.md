@@ -38,7 +38,7 @@ Styling: brand tokens are exposed to Tailwind (`bg-clay`, `text-whip-dim`, `font
 
 ## How checkout works
 
-All six flavours cost ₦5,000 per can, with no delivery fee. Customers build a basket, enter contact and delivery details, and pay in Paystack's popup.
+All six flavours cost ₦5,000 per can, plus a delivery fee by zone (Lagos Mainland ₦3,500, Mainland outskirts ₦10,000, Island ₦5,000, Island outskirts ₦7,000, nationwide ₦15,000; no international delivery). Customers build a basket, enter contact and delivery details, and pay in Paystack's popup.
 
 - The API computes every price; amounts sent from the browser are ignored.
 - Each order is signed (HMAC) and attached to the Paystack transaction as metadata. **Paystack is the order database**: there is no separate database to pay for or back up.

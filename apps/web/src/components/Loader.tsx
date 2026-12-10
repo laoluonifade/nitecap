@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HERO_FLAVOURS } from '../data/site';
-import { clamp, html, prefersReducedMotion } from '../lib/motion';
+import { html, prefersReducedMotion } from '../lib/motion';
 
 const DURATION = 2500;
 
@@ -11,21 +11,13 @@ const DURATION = 2500;
  */
 export function Loader() {
   const [show, setShow] = useState(() => !prefersReducedMotion());
-  const count = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => html().classList.add('is-ready')));
     if (!show) { ready(); return; }
-    const t0 = performance.now();
-    let raf = 0, done: number | undefined;
-    const tick = (now: number) => {
-      const p = clamp((now - t0) / DURATION);
-      if (count.current) count.current.textContent = String(Math.round(p * 100)).padStart(3, '0');
-      if (p < 1) raf = requestAnimationFrame(tick);
-      else { ready(); done = window.setTimeout(() => setShow(false), 1200); }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(raf); clearTimeout(done); };
+    let done: number | undefined;
+    const end = window.setTimeout(() => { ready(); done = window.setTimeout(() => setShow(false), 1200); }, DURATION);
+    return () => { clearTimeout(end); clearTimeout(done); };
   }, [show]);
 
   if (!show) return null;
@@ -40,7 +32,6 @@ export function Loader() {
       <div className="ld-panel ld-final" style={{ '--i': HERO_FLAVOURS.length } as React.CSSProperties}>
         <img src="/brand/logo-stacked-on-dark.svg" alt="" />
       </div>
-      <span className="loader-count" ref={count}>000</span>
     </div>
   );
 }
