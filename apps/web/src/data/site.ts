@@ -1,0 +1,84 @@
+/** Everything about the lineup lives here. IDs match the API catalog. */
+export type FlavourId =
+  | 'mojito-mood'
+  | 'pine-express'
+  | 'strawberry-rush'
+  | 'passion-star'
+  | 'long-nite'
+  | 'strawberry-bliss';
+
+export interface Flavour {
+  id: FlavourId;
+  name: string;
+  kind: 'Cocktail' | 'Mocktail';
+  /** square can shot */
+  image: string;
+  /** colour sampled from the can photography */
+  tint: string;
+  /** one-liner used on the home lineup */
+  pitch: string;
+  /** factual description used on flavours / events pages */
+  description: string;
+  /** big word on the intro loader (hero flavours only) */
+  loaderWord?: string;
+}
+
+export const FLAVOURS: Flavour[] = [
+  {
+    id: 'mojito-mood', name: 'Mojito Mood', kind: 'Cocktail', image: '/cans/mojito-mood.jpg', tint: '#e4e9be', loaderWord: 'Mojito',
+    pitch: 'Mint, lime, a cool finish. The one you start with when the night is still open.',
+    description: 'A refreshing, minty mojito-inspired cocktail. Mint, lime, a cool finish.',
+  },
+  {
+    id: 'pine-express', name: 'Pine Express', kind: 'Cocktail', image: '/cans/pineapple-express.jpg', tint: '#fbda68', loaderWord: 'Pine',
+    pitch: 'Pineapple first. Smooth the rest of the way. Tropical without trying too hard.',
+    description: 'A tropical pineapple-forward cocktail with a smooth, refreshing finish.',
+  },
+  {
+    id: 'strawberry-rush', name: 'Strawberry Rush', kind: 'Cocktail', image: '/cans/strawberry-bliss.jpg', tint: '#d76a75', loaderWord: 'Rush',
+    pitch: 'Bright strawberry, sweet without getting sticky. Built for the table and the after-party.',
+    description: 'A fruity strawberry cocktail with a sweet, vibrant taste.',
+  },
+  {
+    id: 'passion-star', name: 'Passion Star', kind: 'Cocktail', image: '/photos/passion-star-studio.jpg', tint: '#eec5a1', loaderWord: 'Passion',
+    pitch: 'Passionfruit, bold and fruity — inspired by the classic Pornstar Martini, ready in a can.',
+    description: 'A boldly fruity passionfruit cocktail inspired by the classic Pornstar Martini.',
+  },
+  {
+    id: 'long-nite', name: 'Long Nite', kind: 'Cocktail', image: '/cans/long-island.jpg', tint: '#e8c799', loaderWord: 'Nite',
+    pitch: 'Citrus-forward and unapologetic. Made for staying out past the sensible hour.',
+    description: 'A bold, citrus-forward cocktail made for the long night.',
+  },
+  {
+    id: 'strawberry-bliss', name: 'Strawberry Bliss', kind: 'Mocktail', image: '/cans/strawberry-bliss.jpg', tint: '#f4bfc8',
+    pitch: 'The same fruit energy, none of the alcohol. For the designated driver and the long night.',
+    description: 'A sweet, fruity strawberry mocktail with a refreshing finish. Zero alcohol.',
+  },
+];
+
+/** Hero + loader use the can shots of the five cocktails, in this order. */
+export const HERO_FLAVOURS = FLAVOURS.filter(f => f.loaderWord).map(f =>
+  f.id === 'passion-star' ? { ...f, image: '/cans/pornstar-martini.jpg' } : f,
+);
+
+export const flavourById = (id: string) => FLAVOURS.find(f => f.id === id);
+
+export const PRICE_NAIRA = 5000;
+
+export const CONTACT = {
+  email: 'hi@nitecapcocktail.com',
+  phoneDisplay: '+234 906 855 5148',
+  whatsapp: 'https://wa.me/2349068555148',
+  instagram: 'https://instagram.com/nitecapcocktail',
+  x: 'https://x.com/nitecapcocktail',
+  chowdeck: 'https://chowdeck.com/store/fola-agoro/restaurants/nitecap-cocktailsfola-agoroaqpxg8',
+};
+
+export const whatsapp = (message = "Hi Nitecap! I'd like to place an order.") =>
+  `${CONTACT.whatsapp}?text=${encodeURIComponent(message)}`;
+
+export const NAV_LINKS = [
+  { to: '/flavours', label: 'Flavours' },
+  { to: '/events', label: 'Events' },
+  { to: '/stores', label: 'Where to buy' },
+] as const;

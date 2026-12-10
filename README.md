@@ -1,48 +1,70 @@
-# Nitecap direct orders on Render Free
+# Nitecap
 
-All six flavours cost ₦5,000 per can, with no delivery fee. Customers build a basket on Nitecap, enter contact/delivery details, and pay in Paystack's popup. No Zappie redirect is used.
+Website and checkout for Nitecap ready-to-drink cocktails. A pnpm monorepo with two apps:
 
-## Storage without a paid database
+| App | Stack | What it does |
+|---|---|---|
+| [`apps/web`](apps/web) | React 19 · Vite · TypeScript · Tailwind v4 · React Router | The website, basket/checkout UI and private order desk |
+| [`apps/api`](apps/api) | NestJS · TypeScript | Paystack checkout API: prices, payment initialization, verification, webhooks, admin order list |
 
-The server attaches the complete order to the Paystack transaction as signed metadata. Paystack retains that record. Cart items, customer name/phone, delivery address and notes are also custom fields visible on the Paystack transaction details page. The private `/orders.html` dashboard reads Paystack's paginated transaction API, rather than a local database. No paid disk, database, SMTP account or extra platform is required.
+## Run it locally
 
-The server computes the price, initializes payment, verifies exact amount/currency/reference, validates metadata signatures, and verifies webhook HMAC signatures. Browser callbacks cannot mark orders paid. Repeated initialization uses the same reference and will not create a second transaction. If the browser loses the initialization response, check the saved reference before starting another payment; the provider may have created the transaction even if the browser saw an error. Unsigned or unrelated Paystack transactions are not shown as Nitecap orders.
-
-Only orders successfully initialized in Paystack are retained. A basket abandoned before reaching Paystack is not saved. Refunds/reversals are reflected by the provider's current transaction state where available; this is not an inventory or dispatch system.
-
-## Deploy for $0 hosting
-
-Deploy this repository's Dockerfile as a **Free** Render web service, with no disk and no paid database. `render.yaml` uses `plan: free`. Keep the existing site and custom domain on Render Static hosting. The checkout and order desk call the free backend at https://nitecap-checkout.onrender.com; CORS is restricted to the two Nitecap domains and that backend origin. No DNS move is needed. Do not create another account to bypass Render's workspace quotas; use the existing workspace.
-
-Set these environment variables in Render, never in Git or frontend code:
-
-- `SITE_URL`: the service's HTTPS origin. Use the generated onrender.com origin for testing and the custom origin when moving the domain.
-- `PAYSTACK_SECRET_KEY`: initially the account's test key, then the live key after testing.
-- `ADMIN_TOKEN`: a long random private token (at least 32 characters) for `/orders.html`.
-- `ORDER_SIGNING_KEY`: a separate random secret (at least 32 characters). **Preserve this unchanged across redeploys and back it up securely.** Old order signatures depend on it. Changing only the admin token does not invalidate order signatures.
-- `CHECKOUT_ENABLED=true`: only after configuration and test payment verification.
-
-Delivery is the default fulfilment option, costs ₦0, and requires an address. Optional `FULFILMENT_OPTIONS` JSON can define confirmed alternatives. Do not add pickup without a confirmed pickup address.
-
-In the Paystack dashboard, set the corresponding test/live webhook URL to `<SITE_URL>/api/paystack/webhook`. Do not overwrite a webhook used by another application without checking first. The callback URL is supplied per transaction. Check merchant payment email notification preferences in Paystack if desired; this app does not send its own emails.
-
-Test a complete Paystack test-mode payment, cancellation, pending status, callback and webhook. Confirm that items/contact/address appear in the private order dashboard and in Paystack. Test recovery after a redeploy. Then configure the live key and webhook and deploy the frontend to the existing static site. Automated tests do not make real payments.
-
-## Free-plan tradeoffs
-
-Render's free service sleeps after 15 minutes idle and can take about a minute to wake. Its free hours, bandwidth and build limits still apply; creating a second service does not increase the workspace's quota. No paid instance or storage is configured by this repository. Review workspace usage/billing settings to avoid optional paid overages. Customers pay Paystack's normal processing fee. Product prices remain ₦5,000 per can; the added fee is disclosed only at checkout, with the final charged amount shown before payment. The server checks Paystack's requested amount against the signed order total and records the separately charged amount.
-
-No free Render Postgres is used because it expires after 30 days. No local SQLite is used because Render's free filesystem is erased across restarts. The order dashboard remains dependent on Paystack API availability and rate limits; it shows up to 100 provider transactions per page, with next/previous navigation.
-
-## Local checks
-
-Python 3.10+:
+Requires Node 22+ and pnpm 10 (`corepack enable`).
 
 ```sh
-python3 -m unittest -v
-python3 server.py
+pnpm install
+cp apps/api/.env.example apps/api/.env   # fill in test values
+pnpm dev                                 # web on http://localhost:5173, API on http://localhost:3000
 ```
 
-Open `http://127.0.0.1:8000/order.html`. Without environment configuration, browsing/cart work and payment stays disabled. Production uses Gunicorn through the Dockerfile. `/health` is the health check.
+In development the web app proxies `/api/*` to the API, so no CORS setup is needed.
 
-Sources: [Render free-plan limits](https://render.com/docs/free), [Paystack metadata](https://paystack.com/docs/payments/metadata/), [Paystack verification](https://paystack.com/docs/payments/verify-payments/), [Paystack webhooks](https://paystack.com/docs/payments/webhooks/).
+Other scripts (run from the repo root): `pnpm build`, `pnpm test`, `pnpm typecheck`. Target one app with `pnpm dev:web` / `pnpm dev:api`.
+
+## Project layout
+
+```
+apps/web/src
+  data/site.ts            flavours, prices, contact links — edit copy here
+  components/             site chrome (nav, loader, cursor, footer) + shared pieces
+  pages/                  one file per route; home sections in pages/home/
+  features/checkout/      basket + Paystack state machine (useCheckout)
+  hooks/ lib/             scroll/reveal hooks, API client, motion helpers
+  styles/                 brand tokens (index.css) + component layers
+apps/api/src              Nest modules: checkout, paystack, signing, guards
+```
+
+Styling: brand tokens are exposed to Tailwind (`bg-clay`, `text-whip-dim`, `font-serif`, `ease-spring`, `rounded-brand`, `px-gutter`, …). Layout lives in Tailwind utilities; scroll-driven and keyframe-heavy components (loader, manifesto, lineup, collage, cursor) live in `styles/*.css` inside `@layer components`, so utilities can still override them.
+
+## How checkout works
+
+All six flavours cost ₦5,000 per can, with no delivery fee. Customers build a basket, enter contact and delivery details, and pay in Paystack's popup.
+
+- The API computes every price; amounts sent from the browser are ignored.
+- Each order is signed (HMAC) and attached to the Paystack transaction as metadata. **Paystack is the order database**: there is no separate database to pay for or back up.
+- References are deterministic per checkout attempt, so retries never create a second transaction.
+- Payment is confirmed only by server-side verification or a signed webhook — never by the browser.
+- The private order desk at `/orders` lists signed Nitecap transactions from Paystack (token required).
+
+## Deploy (Render)
+
+[`render.yaml`](render.yaml) defines both services:
+
+- **nitecap-web**: static site built from `apps/web` (custom domain goes here). SPA rewrites and redirects from the old `.html` URLs are included.
+- **nitecap-checkout**: Docker web service built from `apps/api/Dockerfile` (free plan; sleeps after 15 min idle, wakes in ~1 min).
+
+API environment variables (set in the Render dashboard):
+
+| Variable | Purpose |
+|---|---|
+| `PAYSTACK_SECRET_KEY` | `sk_test_…` first, `sk_live_…` after a successful test payment |
+| `SITE_URL` | Public website origin, e.g. `https://nitecapcocktail.com`. Paystack returns customers to `SITE_URL/order` |
+| `ADMIN_TOKEN` | Password for `/orders` (auto-generated by the blueprint) |
+| `ORDER_SIGNING_KEY` | Signs orders (auto-generated). **Never change it** — older orders would stop verifying. Back it up |
+| `CHECKOUT_ENABLED` | Set to `true` once the above are configured |
+| `FULFILMENT_OPTIONS` | Optional JSON list of delivery/pickup options |
+| `CORS_ORIGINS` | Optional extra allowed origins, comma-separated |
+
+Set the Paystack webhook to `https://nitecap-checkout.onrender.com/api/paystack/webhook`.
+
+Web build variable: `VITE_API_URL` (defaults to the Render API URL above).
