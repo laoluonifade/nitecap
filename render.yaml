@@ -29,7 +29,7 @@ services:
   - type: web
     runtime: docker
     name: nitecap-server
-    plan: free
+    plan: starter
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /health

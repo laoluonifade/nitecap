@@ -1,11 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, money } from '../../lib/api';
 import { session } from '../../lib/motion';
+import { FLAVOURS } from '../../data/site';
 import { loadPaystack } from './paystack';
 
 export interface Product { id: string; name: string; kind: string; image: string; price: number }
 export interface Fulfilment { id: string; label: string; fee_naira: number; requires_address: boolean }
 export interface ScheduleConfig { windows: { id: string; label: string }[]; earliest: string; latest: string }
+/**
+ * The lineup is fixed and lives in the site code, so cans render instantly instead of
+ * waiting for the API to wake up. The server still re-prices every order from its own list.
+ */
+const LOCAL_PRODUCTS: Product[] = FLAVOURS.map(f => ({ id: f.id, name: f.name, kind: f.kind, image: f.image, price: 500000 }));
+
 interface Catalog { products: Product[]; fulfilment: Fulfilment[]; schedule?: ScheduleConfig; enabled: boolean }
 interface Pending {
   reference: string;
@@ -39,7 +46,11 @@ export type Availability = { kind: 'loading' } | { kind: 'ready' } | { kind: 'di
 export function useCheckout() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [availability, setAvailability] = useState<Availability>({ kind: 'loading' });
-  const [cart, setCart] = useState<Record<string, number>>({});
+  // ?add=<flavour> from a "Add to basket" link preselects one can straight away
+  const [cart, setCart] = useState<Record<string, number>>(() => {
+    const add = new URLSearchParams(location.search).get('add');
+    return add && !storage.get() && LOCAL_PRODUCTS.some(p => p.id === add) ? { [add]: 1 } : {};
+  });
   const [pending, setPendingState] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
   const [paid, setPaid] = useState(false);
@@ -111,12 +122,9 @@ export function useCheckout() {
 
         let restored = storage.get();
         if (restored && !REFERENCE.test(restored.reference || '')) { restored = null; storage.clear(); }
-        const initial: Record<string, number> = {};
-        restored?.items?.forEach(i => { initial[i.id] = i.quantity; });
+        // a payment in progress wins; otherwise keep whatever they picked while this loaded
+        if (restored?.items) setCart(Object.fromEntries(restored.items.map(i => [i.id, i.quantity])));
         const params = new URLSearchParams(location.search);
-        const add = params.get('add');
-        if (!restored && add && data.products.some(p => p.id === add)) initial[add] = Math.max(1, initial[add] || 0);
-        setCart(initial);
 
         const callback = params.get('reference');
         if (callback && REFERENCE.test(callback)) {
@@ -133,7 +141,7 @@ export function useCheckout() {
 
   const locked = !!pending || paid;
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
-  const products = catalog?.products ?? [];
+  const products = catalog?.products ?? LOCAL_PRODUCTS;
   const subtotal = products.reduce((sum, p) => sum + (cart[p.id] || 0) * p.price, 0);
   const option = catalog?.fulfilment.find(o => o.id === fulfilmentId);
   const fee = (option?.fee_naira || 0) * 100;
@@ -189,7 +197,7 @@ export function useCheckout() {
 
   const canPay = !busy && !paid && !!catalog?.enabled &&
     (pending ? !!pending.access_code : count > 0 && count <= MAX_CANS);
-  const payLabel = busy ? 'Please wait…' : paid ? 'Payment confirmed' : pending ? 'Resume Paystack payment' : 'Pay with Paystack';
+  const payLabel = busy ? 'Please wait…' : availability.kind === 'loading' ? 'Connecting to checkout…' : paid ? 'Payment confirmed' : pending ? 'Resume Paystack payment' : 'Pay with Paystack';
 
   return {
     availability, products, cart, schedule: catalog?.schedule, count, subtotal, fee, total, option, fulfilment: catalog?.fulfilment ?? [],

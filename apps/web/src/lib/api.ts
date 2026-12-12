@@ -27,6 +27,14 @@ export async function api<T>(path: string, init: { body?: unknown; token?: strin
   return data;
 }
 
+/**
+ * The API sleeps when idle (Render free plan) and takes ~15s to start. Poke it as soon as
+ * anyone opens the site so it's awake by the time they reach checkout.
+ */
+export function wakeApi() {
+  if (import.meta.env.PROD) fetch(`${BASE}/api/catalog`, { priority: 'low' } as RequestInit).catch(() => {});
+}
+
 /** kobo → "₦5,000" */
 export const money = (kobo: number) =>
   new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(kobo / 100);
