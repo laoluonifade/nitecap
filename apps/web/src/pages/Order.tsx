@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Split, Lite } from '../components/Split';
-import { flavourById, whatsapp } from '../data/site';
+import { BUNDLE_TINT, bundleById, flavourById, whatsapp } from '../data/site';
 import { DatePicker, Select } from '../features/checkout/Pickers';
 import { AddressField } from '../features/checkout/AddressField';
 import { useCheckout, type Product, type ScheduleConfig } from '../features/checkout/useCheckout';
@@ -71,11 +71,12 @@ export default function Order() {
         </p>
       )}
 
-      <div className="grid items-start gap-[clamp(20px,3vw,44px)] px-gutter pb-[clamp(80px,10vw,140px)] min-[901px]:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
-        <section aria-labelledby="menu-heading">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[clamp(20px,3vw,44px)] px-gutter pb-[clamp(80px,10vw,140px)] min-[901px]:grid-cols-[minmax(0,1fr)_minmax(340px,420px)]">
+        {/* min-w-0: the swipeable bundle row must scroll, not stretch the page */}
+        <section aria-labelledby="menu-heading" className="min-w-0">
           <h2 id="menu-heading" className="mb-[22px] text-[clamp(26px,2.6vw,36px)]">Pick your cans</h2>
           <div className="grid grid-cols-2 gap-[clamp(10px,1.6vw,22px)] min-[901px]:grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">
-            {co.products.map((p, i) => (
+            {co.products.filter(p => p.kind !== 'Bundle').map((p, i) => (
               <ProductCard
                 key={p.id} product={p} index={i} quantity={co.cart[p.id] || 0}
                 disabled={co.locked || co.busy}
@@ -84,6 +85,10 @@ export default function Order() {
               />
             ))}
           </div>
+          <Bundles
+            products={co.products.filter(p => p.kind === 'Bundle')} cart={co.cart} disabled={co.locked || co.busy}
+            bumped={co.bumped} onChange={co.setQuantity}
+          />
         </section>
 
         {/* mobile: dim the page behind the basket panel */}
@@ -103,8 +108,9 @@ export default function Order() {
             'min-[901px]:sticky min-[901px]:top-[100px] min-[901px]:rounded-brand min-[901px]:p-[clamp(22px,2.2vw,32px)] min-[901px]:shadow-[0_40px_80px_-40px_color-mix(in_srgb,var(--clay)_60%,transparent)] ' +
             // mobile: full-height panel that slides in from the right
             'max-[900px]:fixed max-[900px]:inset-y-0 max-[900px]:right-0 max-[900px]:z-[130] max-[900px]:w-full max-[900px]:max-w-[480px] max-[900px]:overflow-y-auto max-[900px]:overscroll-contain max-[900px]:px-5 max-[900px]:pt-4 max-[900px]:pb-10 ' +
-            'max-[900px]:shadow-[-30px_0_60px_rgb(0_0_0/30%)] max-[900px]:transition-transform max-[900px]:duration-[650ms] max-[900px]:ease-[cubic-bezier(.16,1,.3,1)] ' +
-            (drawerOpen ? 'max-[900px]:translate-x-0' : 'max-[900px]:translate-x-full')
+            'max-[900px]:transition-[translate,box-shadow] max-[900px]:duration-[650ms] max-[900px]:ease-[cubic-bezier(.16,1,.3,1)] ' +
+            // shadow only while open, or it bleeds onto the page from off-screen
+            (drawerOpen ? 'max-[900px]:translate-x-0 max-[900px]:shadow-[-30px_0_60px_rgb(0_0_0/30%)]' : 'max-[900px]:translate-x-full')
           }
         >
           {/* mobile header: back to the cans */}
@@ -123,7 +129,7 @@ export default function Order() {
             {lines.length === 0 && <li className="border-b border-line-dark py-3 text-[15px] text-whip-dim">Your basket is waiting. Tap a can to add it.</li>}
             {lines.map(p => (
               <li key={p.id} className="co-line flex justify-between gap-3.5 border-b border-line-dark py-3 text-[15px]">
-                <i className="mt-1.5 size-2.5 flex-none rounded-full" style={{ background: flavourById(p.id)?.tint }} />
+                <i className="mt-1.5 size-2.5 flex-none rounded-full" style={{ background: flavourById(p.id)?.tint ?? BUNDLE_TINT }} />
                 <span className="flex-1">{p.name} × {co.cart[p.id]}</span>
                 <span>{money(co.cart[p.id] * p.price)}</span>
               </li>
@@ -301,6 +307,103 @@ function ProductCard({ product, index, quantity, disabled, bump, onChange }: {
           />
           <button type="button" className={`${btn} bg-clay text-whip`} disabled={disabled} aria-label={`Add one ${product.name}`} onClick={() => onChange(quantity + 1)}>+</button>
         </div>
+      </div>
+    </article>
+  );
+}
+
+/** Ready-made packs: a swipeable row of the poster cards, under the single cans. */
+function Bundles({ products, cart, disabled, bumped, onChange }: {
+  products: Product[]; cart: Record<string, number>; disabled: boolean;
+  bumped: { id: string; n: number } | null; onChange: (id: string, n: number) => void;
+}) {
+  const row = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const onScroll = () => {
+    const el = row.current;
+    if (el) setEdge({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 8 });
+  };
+  const nudge = (dir: 1 | -1) => row.current?.scrollBy({ left: dir * row.current.clientWidth * 0.8, behavior: 'smooth' });
+  if (!products.length) return null;
+  const arrow = 'grid size-11 place-items-center rounded-full bg-clay text-whip transition hover:scale-105 disabled:opacity-25 disabled:hover:scale-100';
+
+  return (
+    <section aria-labelledby="bundles-heading" className="mt-[clamp(48px,6vw,80px)]">
+      <div className="mb-[18px] flex items-end justify-between gap-4">
+        <div>
+          <h2 id="bundles-heading" className="text-[clamp(26px,2.6vw,36px)]">Bundles</h2>
+          <p className="mt-1.5 max-w-[46ch] text-[15px] text-clay-soft">
+            Swipe through to find your perfect Nitecap bundle. Flavours come mixed. Want particular ones? Tell us in the order notes.
+          </p>
+        </div>
+        <div className="hidden flex-none gap-2 min-[901px]:flex">
+          <button type="button" className={arrow} onClick={() => nudge(-1)} disabled={edge.start} aria-label="Previous bundles">←</button>
+          <button type="button" className={arrow} onClick={() => nudge(1)} disabled={edge.end} aria-label="More bundles">→</button>
+        </div>
+      </div>
+      <div
+        ref={row} onScroll={onScroll}
+        className="-mx-gutter flex snap-x snap-mandatory min-[901px]:mx-0 min-[901px]:scroll-px-0 min-[901px]:px-0 gap-[clamp(12px,1.6vw,22px)] overflow-x-auto scroll-px-gutter px-gutter pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {products.map((p, i) => (
+          <BundleCard
+            key={p.id} product={p} index={i} quantity={cart[p.id] || 0} disabled={disabled}
+            bump={bumped?.id === p.id ? bumped.n : 0} onChange={n => onChange(p.id, n)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function BundleCard({ product, index, quantity, disabled, bump, onChange }: {
+  product: Product; index: number; quantity: number; disabled: boolean; bump: number; onChange: (n: number) => void;
+}) {
+  const bundle = bundleById(product.id);
+  const card = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = card.current;
+    if (!bump || !el) return;
+    el.classList.remove('is-bump'); void el.offsetWidth; el.classList.add('is-bump');
+  }, [bump]);
+  const inCart = quantity > 0;
+  const perCan = Math.round(product.price / (product.cans || 1));
+  const btn = 'grid size-[38px] place-items-center rounded-full text-lg leading-none transition active:scale-[.88] disabled:cursor-not-allowed disabled:opacity-40';
+
+  return (
+    <article
+      ref={card}
+      className={`co-card group relative w-[min(78vw,320px)] flex-none snap-start overflow-hidden rounded-brand bg-whip-light transition-shadow duration-500 ${inCart ? 'shadow-[inset_0_0_0_2px_var(--clay)]' : 'shadow-[inset_0_0_0_1px_var(--line-light)]'}`}
+      style={{ '--i': index } as CSSProperties}
+    >
+      <div className="relative aspect-[4/5] cursor-pointer overflow-hidden" style={{ background: BUNDLE_TINT }} onClick={() => !disabled && onChange(quantity + 1)}>
+        <img
+          className="size-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-[1.03]"
+          src={bundle?.image ?? `/bundles/${product.image}`} loading="lazy"
+          alt={`${product.name}: ${product.cans} cans of Nitecap for ${money(product.price)}`}
+        />
+        <span aria-hidden="true" className={`serif absolute top-3 right-3 grid h-11 min-w-11 place-items-center rounded-full bg-clay px-2.5 text-lg font-semibold text-whip transition-transform duration-[450ms] ease-spring ${inCart ? 'scale-100' : 'scale-0'}`}>
+          {inCart ? `×${quantity}` : ''}
+        </span>
+      </div>
+      <div className="flex items-end justify-between gap-3 px-4 pt-3.5 pb-4">
+        <div className="min-w-0">
+          <span className="text-[11px] font-semibold tracking-[.14em] text-clay-soft uppercase">{product.cans} cans · {money(perCan)} each</span>
+          <h3 className="mt-1 text-[22px] leading-tight">{product.name}</h3>
+          <p className="mt-0.5 text-[15px] font-semibold">{money(product.price)}</p>
+          {bundle && <p className="mt-1 truncate text-[13px] text-clay-soft">{bundle.tagline}</p>}
+        </div>
+        {inCart ? (
+          <div className="co-qty inline-flex flex-none items-center gap-1 rounded-full bg-whip p-1 shadow-[inset_0_0_0_1px_var(--line-light)]">
+            <button type="button" className={`${btn} text-clay shadow-[inset_0_0_0_1px_var(--line-light)]`} disabled={disabled} aria-label={`Remove one ${product.name}`} onClick={() => onChange(quantity - 1)}>−</button>
+            <span className="w-6 text-center text-[15px] font-semibold" aria-live="polite">{quantity}</span>
+            <button type="button" className={`${btn} bg-clay text-whip`} disabled={disabled} aria-label={`Add one ${product.name}`} onClick={() => onChange(quantity + 1)}>+</button>
+          </div>
+        ) : (
+          <button type="button" className="flex-none rounded-full bg-clay px-4 py-2.5 text-sm font-semibold text-whip transition active:scale-95 disabled:opacity-40" disabled={disabled} onClick={() => onChange(1)}>
+            Add
+          </button>
+        )}
       </div>
     </article>
   );

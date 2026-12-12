@@ -110,6 +110,19 @@ describe('checkout (ported from test_server.py)', () => {
     expect(fake.ledger[ref].callback_url).toBe('https://nitecapcocktail.com/order');
   });
 
+  it('bundles are charged their own price and counted by the cans inside', async () => {
+    payload.items = [{ id: 'date-night', quantity: 1 }, { id: 'mojito-mood', quantity: 1 }];
+    const ref = await initialize();
+    expect(fake.ledger[ref].amount).toBe(2400000 + 500000);
+    const record = extract(fake.ledger[ref]) as { order: { items: Dict[] } };
+    expect(record.order.items[0]).toEqual({ id: 'date-night', name: 'Date Night', quantity: 1, unit_price: 2400000 });
+    // 100 Girls' Trips is 1,000 cans (allowed); one more can goes over
+    payload.items = [{ id: 'girls-trip', quantity: 100 }, { id: 'mojito-mood', quantity: 1 }];
+    payload.request_id = 'fixture-order-over-the-limit';
+    const [code, data] = await call('/api/orders', payload);
+    expect([code, data.error]).toEqual([400, 'For more than 1,000 cans, please contact Nitecap.']);
+  });
+
   it('scheduled delivery is validated, signed and shown on the transaction', async () => {
     const { lagosDate } = await import('../src/checkout/orders');
     const [, catalog] = await call('/api/catalog');
@@ -310,9 +323,11 @@ describe('HTTP edge behaviour kept from server.py', () => {
     expect(health.headers['x-powered-by']).toBeUndefined();
     const catalog = await request(server).get('/api/catalog');
     expect(catalog.body.enabled).toBe(true);
-    expect(catalog.body.products).toHaveLength(6);
+    expect(catalog.body.products).toHaveLength(11);
     expect(catalog.body.products[1]).toEqual(
-      { id: 'pine-express', name: 'Pine Express', kind: 'Cocktail', image: 'pineapple-express.jpg', price: 500000 });
+      { id: 'pine-express', name: 'Pine Express', kind: 'Cocktail', image: 'pineapple-express.jpg', price: 500000, cans: 1 });
+    expect(catalog.body.products[7]).toEqual(
+      { id: 'date-night', name: 'Date Night', kind: 'Bundle', image: 'date-night.jpg', price: 2400000, cans: 4 });
   });
 
   it('routes exactly: unknown api 404, other methods 405, no case/trailing-slash/HEAD leniency', async () => {

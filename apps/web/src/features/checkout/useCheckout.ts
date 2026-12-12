@@ -1,17 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, money } from '../../lib/api';
 import { session } from '../../lib/motion';
-import { FLAVOURS } from '../../data/site';
+import { BUNDLES, FLAVOURS } from '../../data/site';
 import { loadPaystack } from './paystack';
 
-export interface Product { id: string; name: string; kind: string; image: string; price: number }
+/** `cans` is how many cans one unit holds (1 for a single, more for a bundle). */
+export interface Product { id: string; name: string; kind: string; image: string; price: number; cans?: number }
 export interface Fulfilment { id: string; label: string; fee_naira: number; requires_address: boolean }
 export interface ScheduleConfig { windows: { id: string; label: string }[]; earliest: string; latest: string }
 /**
  * The lineup is fixed and lives in the site code, so cans render instantly instead of
  * waiting for the API to wake up. The server still re-prices every order from its own list.
  */
-const LOCAL_PRODUCTS: Product[] = FLAVOURS.map(f => ({ id: f.id, name: f.name, kind: f.kind, image: f.image, price: 500000 }));
+const LOCAL_PRODUCTS: Product[] = [
+  ...FLAVOURS.map(f => ({ id: f.id, name: f.name, kind: f.kind, image: f.image, price: 500000, cans: 1 })),
+  ...BUNDLES.map(b => ({ id: b.id, name: b.name, kind: 'Bundle', image: b.image, price: b.priceNaira * 100, cans: b.cans })),
+];
 
 interface Catalog { products: Product[]; fulfilment: Fulfilment[]; schedule?: ScheduleConfig; enabled: boolean }
 interface Pending {
@@ -140,8 +144,9 @@ export function useCheckout() {
   }, [verify]);
 
   const locked = !!pending || paid;
-  const count = Object.values(cart).reduce((a, b) => a + b, 0);
   const products = catalog?.products ?? LOCAL_PRODUCTS;
+  // total cans, with bundles counted by what's inside
+  const count = products.reduce((sum, p) => sum + (cart[p.id] || 0) * (p.cans ?? 1), 0);
   const subtotal = products.reduce((sum, p) => sum + (cart[p.id] || 0) * p.price, 0);
   const option = catalog?.fulfilment.find(o => o.id === fulfilmentId);
   const fee = (option?.fee_naira || 0) * 100;

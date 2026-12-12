@@ -65,6 +65,19 @@ export const flavourById = (id: string) => FLAVOURS.find(f => f.id === id);
 
 export const PRICE_NAIRA = 5000;
 
+export interface Bundle { id: string; name: string; cans: number; priceNaira: number; image: string; tagline: string }
+
+/** Ready-made packs, mixed flavours. Prices must match the API's PRODUCTS list. */
+export const BUNDLES: Bundle[] = [
+  { id: 'solo-night', name: 'Solo Night', cans: 2, priceNaira: 10000, image: '/bundles/solo-night.jpg', tagline: 'Make staying in feel like a plan.' },
+  { id: 'date-night', name: 'Date Night', cans: 4, priceNaira: 24000, image: '/bundles/date-night.jpg', tagline: 'Less stress. Better drinks. More time together.' },
+  { id: 'gift-box', name: 'Gift Box', cans: 6, priceNaira: 30000, image: '/bundles/gift-box.jpg', tagline: 'A gift they can sip and savour.' },
+  { id: 'house-party', name: 'House Party', cans: 8, priceNaira: 44000, image: '/bundles/house-party.jpg', tagline: 'Host better. Enjoy your own party.' },
+  { id: 'girls-trip', name: "Girls' Trip", cans: 10, priceNaira: 55000, image: '/bundles/girls-trip.jpg', tagline: 'The trip needs a Nitecap.' },
+];
+export const BUNDLE_TINT = '#f6a21a';
+export const bundleById = (id: string) => BUNDLES.find(b => b.id === id);
+
 export const CONTACT = {
   email: 'hi@nitecapcocktail.com',
   phoneDisplay: '+234 906 855 5148',

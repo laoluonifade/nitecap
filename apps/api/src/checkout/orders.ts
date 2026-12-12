@@ -1,18 +1,27 @@
 import { Problem } from '../common/problem';
 import { Dict, get, isDict, isInt, parseJson, pyEq, pyLen, pyStrip, PY_WS } from '../common/py';
 
-/** [id, name, kind, image filename]. The web app maps the filename to its own asset. */
-export const PRODUCTS: ReadonlyArray<readonly [string, string, string, string]> = [
-  ['mojito-mood', 'Mojito Mood', 'Cocktail', 'mojito-mood.jpg'],
-  ['pine-express', 'Pine Express', 'Cocktail', 'pineapple-express.jpg'],
-  ['strawberry-rush', 'Strawberry Rush', 'Cocktail', 'strawberry-bliss.jpg'],
-  ['passion-star', 'Passion Star', 'Cocktail', 'pornstar-martini.jpg'],
-  ['long-nite', 'Long Nite', 'Cocktail', 'long-island.jpg'],
-  ['strawberry-bliss', 'Strawberry Bliss', 'Mocktail', 'strawberry-bliss.jpg'],
+/** Kobo per single can; never accept prices from the browser. */
+export const PRICE = 500000;
+
+/**
+ * [id, name, kind, image filename, price in kobo, cans per unit].
+ * The web app maps the filename to its own asset.
+ */
+export const PRODUCTS: ReadonlyArray<readonly [string, string, string, string, number, number]> = [
+  ['mojito-mood', 'Mojito Mood', 'Cocktail', 'mojito-mood.jpg', PRICE, 1],
+  ['pine-express', 'Pine Express', 'Cocktail', 'pineapple-express.jpg', PRICE, 1],
+  ['strawberry-rush', 'Strawberry Rush', 'Cocktail', 'strawberry-bliss.jpg', PRICE, 1],
+  ['passion-star', 'Passion Star', 'Cocktail', 'pornstar-martini.jpg', PRICE, 1],
+  ['long-nite', 'Long Nite', 'Cocktail', 'long-island.jpg', PRICE, 1],
+  ['strawberry-bliss', 'Strawberry Bliss', 'Mocktail', 'strawberry-bliss.jpg', PRICE, 1],
+  ['solo-night', 'Solo Night', 'Bundle', 'solo-night.jpg', 1000000, 2],
+  ['date-night', 'Date Night', 'Bundle', 'date-night.jpg', 2400000, 4],
+  ['gift-box', 'Gift Box', 'Bundle', 'gift-box.jpg', 3000000, 6],
+  ['house-party', 'House Party', 'Bundle', 'house-party.jpg', 4400000, 8],
+  ['girls-trip', "Girls' Trip", 'Bundle', 'girls-trip.jpg', 5500000, 10],
 ];
 const CATALOG = new Map(PRODUCTS.map((p) => [p[0], p] as const));
-/** Kobo per can; never accept prices from the browser. */
-export const PRICE = 500000;
 
 const DEFAULT_FULFILMENT =
   '[{"id":"lagos-mainland","label":"Lagos Mainland — ₦3,500","fee_naira":3500,"requires_address":true},{"id":"lagos-mainland-outskirts","label":"Lagos Mainland outskirts — ₦10,000","fee_naira":10000,"requires_address":true},{"id":"lagos-island","label":"Lagos Island — ₦5,000","fee_naira":5000,"requires_address":true},{"id":"lagos-island-outskirts","label":"Lagos Island outskirts — ₦7,000","fee_naira":7000,"requires_address":true},{"id":"nationwide","label":"Nationwide (outside Lagos) — ₦15,000","fee_naira":15000,"requires_address":true}]';
@@ -135,7 +144,7 @@ function validateSchedule(raw: unknown): Schedule | undefined {
 }
 
 export function catalogProducts() {
-  return PRODUCTS.map(([id, name, kind, image]) => ({ id, name, kind, image, price: PRICE }));
+  return PRODUCTS.map(([id, name, kind, image, price, cans]) => ({ id, name, kind, image, price, cans }));
 }
 
 /** Validates a browser order; the amount (kobo) is computed here only. */
@@ -157,7 +166,8 @@ export function validate(payload: unknown): [CleanOrder, number] {
   }
   const clean: CleanItem[] = [];
   const seen = new Set<string>();
-  let count = 0;
+  let count = 0; // cans, counting bundles by their contents
+  let subtotal = 0;
   for (const entry of items) {
     if (!isDict(entry)) throw new Problem('Invalid item.');
     const product = get(entry, 'id');
@@ -168,9 +178,11 @@ export function validate(payload: unknown): [CleanOrder, number] {
     if (!isInt(quantity) || quantity < 1 || quantity > 1000) {
       throw new Problem('Please use whole quantities from 1 to 1,000.');
     }
-    count += Number(quantity);
+    const [, name, , , price, cans] = CATALOG.get(product)!;
+    count += Number(quantity) * cans;
+    subtotal += Number(quantity) * price;
     seen.add(product);
-    clean.push({ id: product, name: CATALOG.get(product)![1], quantity: Number(quantity), unit_price: PRICE });
+    clean.push({ id: product, name, quantity: Number(quantity), unit_price: price });
   }
   if (count > 1000) throw new Problem('For more than 1,000 cans, please contact Nitecap.');
   const fulfilmentId = get(payload, 'fulfilment_id');
@@ -179,7 +191,7 @@ export function validate(payload: unknown): [CleanOrder, number] {
   const address = textField(payload, 'address', 600, option.requires_address ? 5 : 0);
   const notes = textField(payload, 'notes', 600, 0);
   const schedule = validateSchedule(get(payload, 'schedule'));
-  const amount = count * PRICE + Number(option.fee_naira) * 100;
+  const amount = subtotal + Number(option.fee_naira) * 100;
   const order: CleanOrder = { customer, items: clean, fulfilment: option, address, notes };
   if (schedule) order.schedule = schedule;
   return [order, amount];
