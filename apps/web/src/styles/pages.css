@@ -88,5 +88,35 @@
 @keyframes coIn { from { opacity: 0; transform: translateY(40px) scale(.96); } }
 @keyframes coBump { 40% { transform: scale(1.03) rotate(-.6deg); } }
 @keyframes coLine { from { opacity: 0; transform: translateX(-12px); } }
+/* ---------- order placed ---------- */
+/* everything after the curtain is timed from --t (set inline) */
+.ok-panel { position: fixed; inset: 0; display: grid; place-items: center; animation: okPanelOut .75s cubic-bezier(.7,0,.2,1) var(--pd) forwards; }
+.ok-panel-logo { width: clamp(150px, 42vw, 260px); }
+.ok-panel-logo.is-first { animation: okWordPop .55s var(--ease-spring) both; }
+/* each can's path comes from inline vars: start (--sx/--sy/--sr), clink (--cx/--cr), bounce (--bx/--br), rest (--fr/--fy) */
+.ok-can { transform-origin: 50% 100%; transform: translateY(var(--fy)) rotate(var(--fr)); animation: okClink .95s var(--ease-out) var(--t) both; }
+.ok-sparks path { transform-box: fill-box; transform-origin: center; animation: okSpark .55s var(--ease-out) calc(var(--t) + .5s) both; }
+.ok-up { animation: okUp .8s var(--ease-out) calc(var(--t) + var(--d, 0s)) both; }
+.ok-word { display: inline-block; animation: okWord .9s var(--ease-spring) calc(var(--t) + var(--d, 0s)) both; }
+.ok-ticket { animation: okTicket 1s var(--ease-out) calc(var(--t) + var(--d, 0s)) both; box-shadow: 0 40px 80px -30px rgb(0 0 0 / 60%); }
+.ok-line { animation: okUp .6s var(--ease-out) calc(var(--t) + var(--d, 0s)) both; }
+.ok-band { transform-origin: left; animation: okBand 1s var(--ease-out) calc(var(--t) + 1.6s) both; }
+@keyframes okPanelOut { to { transform: translateY(-100%); } }
+@keyframes okWordPop { from { transform: scale(.6) rotate(-6deg); opacity: 0; } }
+@keyframes okClink {
+  0% { transform: translate(var(--sx), var(--sy)) rotate(var(--sr)); }
+  58% { transform: translate(var(--cx), var(--fy)) rotate(var(--cr)); }
+  74% { transform: translate(var(--bx), var(--fy)) rotate(var(--br)); }
+  100% { transform: translateY(var(--fy)) rotate(var(--fr)); }
+}
+@keyframes okSpark { 0% { opacity: 0; transform: scale(0); } 30% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15) translateY(-4px); } }
+@keyframes okUp { from { opacity: 0; transform: translateY(24px); } }
+@keyframes okWord { from { opacity: 0; transform: translateY(60%) rotate(4deg); } }
+@keyframes okTicket { from { opacity: 0; transform: translateY(80px) rotate(-2.5deg) scale(.96); } }
+@keyframes okBand { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .ok-can, .ok-up, .ok-word, .ok-ticket, .ok-line, .ok-band { animation: none; }
+  .ok-sparks { display: none; }
+}
 @keyframes pop { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 @keyframes coBar { 40% { transform: scale(1.04); } }

@@ -24,9 +24,18 @@ interface Pending {
   status?: 'paid';
   items?: { id: string; quantity: number }[];
   amount?: number;
+  /** kept for the success screen (this browser session only) */
+  email?: string;
+  delivery?: string;
+  when?: string;
+}
+/** What the success screen shows once Paystack confirms the payment. */
+export interface Receipt {
+  reference: string; amount: number; charged: number; email?: string; delivery?: string; when?: string;
+  items: { id: string; name: string; quantity: number; price: number }[];
 }
 interface VerifyResult { reference: string; status: 'paid' | 'pending'; amount: number; charged_amount?: number }
-export interface CustomerForm { name: string; email: string; phone: string; fulfilment_id: string; address: string; notes: string; age_confirmed: boolean; schedule: { date: string; window: string } | null }
+export interface CustomerForm { name: string; email: string; phone: string; fulfilment_id: string; address: string; notes: string; age_confirmed: boolean; schedule: { date: string; window: string } | null; whenLabel?: string }
 
 const STORAGE_KEY = 'nitecap-payment';
 const REFERENCE = /^NC-[a-f0-9]{32}$/;
@@ -62,9 +71,11 @@ export function useCheckout() {
   const [status, setStatus] = useState('');
   const [showCheck, setShowCheck] = useState(false);
   const [fulfilmentId, setFulfilmentId] = useState('');
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [bumped, setBumped] = useState<{ id: string; n: number } | null>(null);
 
   const pendingRef = useRef<Pending | null>(null);
+  const productsRef = useRef<Product[]>(LOCAL_PRODUCTS);
   const paidRef = useRef(false);
   const requestId = useRef(newRequestId());
   const pollTimer = useRef<number | undefined>(undefined);
@@ -82,6 +93,14 @@ export function useCheckout() {
         paidRef.current = true; setPaid(true); clearTimeout(pollTimer.current);
         const next = { ...(pendingRef.current ?? { reference }), reference, amount: result.amount };
         setPending(next); storage.set(next); setShowCheck(false);
+        const named = (next.items ?? []).map(i => {
+          const p = productsRef.current.find(x => x.id === i.id);
+          return { id: i.id, name: p?.name ?? i.id, quantity: i.quantity, price: (p?.price ?? 0) * i.quantity };
+        });
+        setReceipt({
+          reference: result.reference, amount: result.amount, charged: result.charged_amount || result.amount,
+          email: next.email, delivery: next.delivery, when: next.when, items: named,
+        });
         setStatus(`Payment confirmed. Your Nitecap order is received! Order total: ${money(result.amount)}. Paid including Paystack fees: ${money(result.charged_amount || result.amount)}. Reference: ${result.reference}. Keep this reference for any questions about delivery.`);
         return true;
       }
@@ -145,6 +164,7 @@ export function useCheckout() {
 
   const locked = !!pending || paid;
   const products = catalog?.products ?? LOCAL_PRODUCTS;
+  productsRef.current = products;
   // total cans, with bundles counted by what's inside
   const count = products.reduce((sum, p) => sum + (cart[p.id] || 0) * (p.cans ?? 1), 0);
   const subtotal = products.reduce((sum, p) => sum + (cart[p.id] || 0) * p.price, 0);
@@ -179,13 +199,22 @@ export function useCheckout() {
             ...(form.schedule ? { schedule: form.schedule } : {}),
           },
         });
-        current = { ...result, items, amount: subtotal + fee };
+        current = {
+          ...result, items, amount: subtotal + fee,
+          email: form.email, delivery: option?.label,
+          when: form.schedule ? form.whenLabel : 'As soon as possible',
+        };
         setPending(current); storage.set(current);
       }
       setShowCheck(true); orphanRef.current = null;
       if (current.status === 'paid') { await verify(current.reference); return; }
       if (!current.access_code) return;
-      new Paystack().resumeTransaction(current.access_code);
+      const ref = current.reference;
+      new Paystack().resumeTransaction(current.access_code, {
+        // confirm the moment the popup reports success instead of waiting for the next poll
+        onSuccess: () => { setStatus('Payment received, confirming…'); verify(ref).then(ok => { if (!ok) poll(); }); },
+        onCancel: () => setStatus(`Payment not completed. Tap "Resume Paystack payment" whenever you're ready. Reference: ${ref}.`),
+      });
       setStatus(`Complete your payment in Paystack. Your order reference is ${current.reference}.`);
       polls.current = 0; poll();
     } catch (error) {
@@ -199,6 +228,8 @@ export function useCheckout() {
   };
 
   const startOver = () => { storage.clear(); location.href = '/order'; };
+  /** leave the success screen: the order is done, so forget it in this tab */
+  const finish = (to: '/' | '/order') => { storage.clear(); location.href = to; };
 
   const canPay = !busy && !paid && !!catalog?.enabled &&
     (pending ? !!pending.access_code : count > 0 && count <= MAX_CANS);
@@ -206,7 +237,7 @@ export function useCheckout() {
 
   return {
     availability, products, cart, schedule: catalog?.schedule, count, subtotal, fee, total, option, fulfilment: catalog?.fulfilment ?? [],
-    fulfilmentId, setFulfilmentId, setQuantity, touchForm, submit, check, startOver,
-    pending, paid, busy, checking, locked, status, showCheck, canPay, payLabel, bumped,
+    fulfilmentId, setFulfilmentId, setQuantity, touchForm, submit, check, startOver, finish,
+    pending, paid, receipt, busy, checking, locked, status, showCheck, canPay, payLabel, bumped,
   };
 }

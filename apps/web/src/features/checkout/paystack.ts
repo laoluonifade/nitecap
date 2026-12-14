@@ -1,5 +1,10 @@
 /** Loads Paystack's v2 inline script once and resolves with the PaystackPop class. */
-export interface PaystackPopInstance { resumeTransaction(accessCode: string): void }
+export interface PaystackCallbacks {
+  onSuccess?: (tx: { reference?: string }) => void;
+  onCancel?: () => void;
+  onError?: (error: { message?: string }) => void;
+}
+export interface PaystackPopInstance { resumeTransaction(accessCode: string, callbacks?: PaystackCallbacks): void }
 type PaystackPopClass = new () => PaystackPopInstance;
 declare global { interface Window { PaystackPop?: PaystackPopClass } }
 

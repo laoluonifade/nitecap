@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { Split, Lite } from '../components/Split';
 import { BUNDLE_TINT, bundleById, flavourById, whatsapp } from '../data/site';
 import { DatePicker, Select } from '../features/checkout/Pickers';
+import { OrderSuccess } from '../features/checkout/OrderSuccess';
 import { AddressField } from '../features/checkout/AddressField';
 import { useCheckout, type Product, type ScheduleConfig } from '../features/checkout/useCheckout';
 import { useTitle } from '../hooks/useTitle';
@@ -45,6 +46,7 @@ export default function Order() {
       name: get('name'), email: get('email'), phone: get('phone'), fulfilment_id: get('fulfilment_id'),
       address: [get('address_unit'), get('address')].map(v => v.trim()).filter(Boolean).join(', '), notes: get('notes'), age_confirmed: data.get('age_confirmed') === 'on',
       schedule: when === 'scheduled' ? { date: get('delivery_date'), window: get('delivery_window') } : null,
+      whenLabel: when === 'scheduled' ? scheduleLabel(get('delivery_date'), get('delivery_window'), co.schedule) : undefined,
     });
   };
 
@@ -214,6 +216,20 @@ export default function Order() {
         </aside>
       </div>
 
+      {co.receipt && <OrderSuccess receipt={co.receipt} onDone={co.finish} />}
+      {/* dev only: /order?preview=success shows the success screen without paying */}
+      {import.meta.env.DEV && !co.receipt && new URLSearchParams(location.search).get('preview') === 'success' && (
+        <OrderSuccess onDone={to => { location.href = to; }} receipt={{
+          reference: 'NC-3f9a1c2b7d4e8f6a0b1c2d3e4f5a6b7c', amount: 3250000, charged: 3298750, email: 'you@example.com',
+          delivery: 'Lagos Island — ₦5,000', when: 'Sat 19 Dec · Evening, 5pm – 9pm',
+          // ?preview=success&items=mojito-mood,pine-express,… to try other orders
+          items: (new URLSearchParams(location.search).get('items')?.split(',') ?? ['date-night', 'mojito-mood']).map((id, i) => {
+            const p = co.products.find(x => x.id === id);
+            return { id, name: p?.name ?? id, quantity: 1 + (i % 2), price: (p?.price ?? 0) * (1 + (i % 2)) };
+          }),
+        }} />
+      )}
+
       {/* mobile: floating basket summary — opens the basket panel */}
       <button
         ref={opener} type="button" onClick={() => setDrawer(true)} aria-label={`Checkout: ${co.count} cans, ${money(co.total)}`}
@@ -226,6 +242,13 @@ export default function Order() {
       </button>
     </div>
   );
+}
+
+/** "Sat 19 Dec · Evening, 5pm – 9pm" for the success screen */
+function scheduleLabel(date: string, windowId: string, config?: ScheduleConfig) {
+  const day = date ? new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+  const win = config?.windows.find(w => w.id === windowId)?.label ?? '';
+  return [day, win].filter(Boolean).join(' · ');
 }
 
 function WhenPicker({ config, when, setWhen, pickup, disabled }: {

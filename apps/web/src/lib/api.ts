@@ -36,5 +36,10 @@ export function wakeApi() {
 }
 
 /** kobo → "₦5,000" */
-export const money = (kobo: number) =>
-  new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2, minimumFractionDigits: 0 }).format(kobo / 100);
+/** kobo → "₦5,000", or "₦32,987.50" when there are kobo (never "₦32,987.5") */
+export const money = (kobo: number) => {
+  const whole = kobo % 100 === 0;
+  return new Intl.NumberFormat('en-NG', {
+    style: 'currency', currency: 'NGN', maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : 2,
+  }).format(kobo / 100);
+};
