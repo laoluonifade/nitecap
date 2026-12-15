@@ -73,7 +73,7 @@ export function Lineup() {
           <div className="card-end">
             <img src="/brand/icon-on-light.svg" alt="" />
             <h3>Can't pick one? <span className="lite">Mix the box.</span></h3>
-            <p>Mix &amp; match any flavours — ₦5,000 a can.</p>
+            <p>Mix &amp; match any flavours. Cocktails ₦6,000, mocktail ₦5,000.</p>
             <Link className="btn" to="/order" data-magnetic>Build my order <Arrow /></Link>
           </div>
         </div>

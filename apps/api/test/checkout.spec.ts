@@ -101,7 +101,7 @@ describe('checkout (ported from test_server.py)', () => {
     payload.amount = 1;
     payload.items[0].price = 1;
     const ref = await initialize();
-    expect(fake.ledger[ref].amount).toBe(1000000);
+    expect(fake.ledger[ref].amount).toBe(1200000); // 2 cans × ₦6,000
     const record = extract(fake.ledger[ref]) as { order: Dict };
     expect(record.order.address).toBe('Test address in Lagos');
     const fields = (fake.ledger[ref].metadata as { custom_fields: Dict[] }).custom_fields;
@@ -111,9 +111,9 @@ describe('checkout (ported from test_server.py)', () => {
   });
 
   it('bundles are charged their own price and counted by the cans inside', async () => {
-    payload.items = [{ id: 'date-night', quantity: 1 }, { id: 'mojito-mood', quantity: 1 }];
+    payload.items = [{ id: 'date-night', quantity: 1 }, { id: 'mojito-mood', quantity: 1 }, { id: 'strawberry-bliss', quantity: 2 }];
     const ref = await initialize();
-    expect(fake.ledger[ref].amount).toBe(2400000 + 500000);
+    expect(fake.ledger[ref].amount).toBe(2400000 + 600000 + 2 * 500000); // bundle + cocktail + 2 mocktails
     const record = extract(fake.ledger[ref]) as { order: { items: Dict[] } };
     expect(record.order.items[0]).toEqual({ id: 'date-night', name: 'Date Night', quantity: 1, unit_price: 2400000 });
     // 100 Girls' Trips is 1,000 cans (allowed); one more can goes over
@@ -200,11 +200,11 @@ describe('checkout (ported from test_server.py)', () => {
 
   it('customer processing fee must match provider requested amount', async () => {
     const ref = await initialize();
-    Object.assign(fake.ledger[ref], { status: 'success', requested_amount: 1000000, amount: 1035354 });
+    Object.assign(fake.ledger[ref], { status: 'success', requested_amount: 1200000, amount: 1235354 });
     const [code, result] = await call('/api/verify', { reference: ref });
     expect(code).toBe(200);
-    expect(result.amount).toBe(1000000);
-    expect(result.charged_amount).toBe(1035354);
+    expect(result.amount).toBe(1200000);
+    expect(result.charged_amount).toBe(1235354);
     fake.ledger[ref].requested_amount = 1;
     expect((await call('/api/verify', { reference: ref }))[0]).toBe(409);
   });
@@ -237,7 +237,7 @@ describe('checkout (ported from test_server.py)', () => {
 
   it('fee-inclusive webhook can be acknowledged without requested amount', async () => {
     const ref = await initialize();
-    const data = { ...clone(fake.ledger[ref]), status: 'success', amount: 1035354 };
+    const data = { ...clone(fake.ledger[ref]), status: 'success', amount: 1235354 };
     const body = dumps({ event: 'charge.success', data });
     expect((await call('/api/paystack/webhook', body, { 'x-paystack-signature': sign(body) }))[0]).toBe(200);
     // A webhook alone never alters the provider's pending state.
@@ -325,7 +325,9 @@ describe('HTTP edge behaviour kept from server.py', () => {
     expect(catalog.body.enabled).toBe(true);
     expect(catalog.body.products).toHaveLength(11);
     expect(catalog.body.products[1]).toEqual(
-      { id: 'pine-express', name: 'Pine Express', kind: 'Cocktail', image: 'pineapple-express.jpg', price: 500000, cans: 1 });
+      { id: 'pine-express', name: 'Pine Express', kind: 'Cocktail', image: 'pineapple-express.jpg', price: 600000, cans: 1 });
+    expect(catalog.body.products[5]).toEqual(
+      { id: 'strawberry-bliss', name: 'Strawberry Bliss', kind: 'Mocktail', image: 'strawberry-bliss.jpg', price: 500000, cans: 1 });
     expect(catalog.body.products[7]).toEqual(
       { id: 'date-night', name: 'Date Night', kind: 'Bundle', image: 'date-night.jpg', price: 2400000, cans: 4 });
   });

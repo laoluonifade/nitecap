@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api, money } from '../../lib/api';
 import { session } from '../../lib/motion';
-import { BUNDLES, FLAVOURS } from '../../data/site';
+import { BUNDLES, FLAVOURS, priceNaira } from '../../data/site';
 import { loadPaystack } from './paystack';
 
 /** `cans` is how many cans one unit holds (1 for a single, more for a bundle). */
@@ -13,7 +13,7 @@ export interface ScheduleConfig { windows: { id: string; label: string }[]; earl
  * waiting for the API to wake up. The server still re-prices every order from its own list.
  */
 const LOCAL_PRODUCTS: Product[] = [
-  ...FLAVOURS.map(f => ({ id: f.id, name: f.name, kind: f.kind, image: f.image, price: 500000, cans: 1 })),
+  ...FLAVOURS.map(f => ({ id: f.id, name: f.name, kind: f.kind, image: f.image, price: priceNaira(f) * 100, cans: 1 })),
   ...BUNDLES.map(b => ({ id: b.id, name: b.name, kind: 'Bundle', image: b.image, price: b.priceNaira * 100, cans: b.cans })),
 ];
 

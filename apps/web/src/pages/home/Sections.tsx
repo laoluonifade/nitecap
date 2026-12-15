@@ -10,7 +10,7 @@ export function Stats() {
   const stats = [
     { count: 6, label: 'Flavours' },
     { count: 200, label: 'Per can', after: 'ml' },
-    { count: 5000, label: 'Per can', before: '₦' },
+    { count: 5000, label: 'Cans from', before: '₦' },
     { count: 0, label: 'Mixing required' },
   ];
   return (

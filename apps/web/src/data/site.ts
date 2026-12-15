@@ -63,7 +63,10 @@ export const HERO_FLAVOURS = FLAVOURS.filter(f => f.loaderWord).map(f =>
 
 export const flavourById = (id: string) => FLAVOURS.find(f => f.id === id);
 
-export const PRICE_NAIRA = 5000;
+/** Cocktails are ₦6,000 a can; the mocktail (Strawberry Bliss) is ₦5,000. Must match the API's PRODUCTS. */
+export const PRICE_NAIRA = 6000;
+export const MOCKTAIL_PRICE_NAIRA = 5000;
+export const priceNaira = (f: Pick<Flavour, 'kind'>) => (f.kind === 'Mocktail' ? MOCKTAIL_PRICE_NAIRA : PRICE_NAIRA);
 
 export interface Bundle { id: string; name: string; cans: number; priceNaira: number; image: string; tagline: string }
 

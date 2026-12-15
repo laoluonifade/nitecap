@@ -35,8 +35,7 @@ export function wakeApi() {
   if (import.meta.env.PROD) fetch(`${BASE}/api/catalog`, { priority: 'low' } as RequestInit).catch(() => {});
 }
 
-/** kobo → "₦5,000" */
-/** kobo → "₦5,000", or "₦32,987.50" when there are kobo (never "₦32,987.5") */
+/** kobo → "₦6,000", or "₦32,987.50" when there are kobo (never "₦32,987.5") */
 export const money = (kobo: number) => {
   const whole = kobo % 100 === 0;
   return new Intl.NumberFormat('en-NG', {

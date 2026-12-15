@@ -15,7 +15,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export default function Flavours() {
-  useTitle('Flavours — Nitecap', 'Five ready-to-drink cocktails and one mocktail. ₦5,000 per can.');
+  useTitle('Flavours — Nitecap', 'Five ready-to-drink cocktails at ₦6,000 a can and one mocktail at ₦5,000.');
   const [filter, setFilter] = useState<Filter>('all');
   const [generation, setGeneration] = useState(0);
   const shown = FLAVOURS.filter(f => filter === 'all' || f.kind === filter);
@@ -60,7 +60,7 @@ export default function Flavours() {
 
       <CtaBand>
         <div>
-          <h2>Mix &amp; match. <span className="lite">₦5,000 a can.</span></h2>
+          <h2>Mix &amp; match. <span className="lite">From ₦5,000 a can.</span></h2>
           <p className="mt-3.5 max-w-[440px]">Build a box of any flavours and pay securely with Paystack. We'll bring it to you.</p>
         </div>
         <Link className="btn btn-whip btn-lg" to="/order" data-magnetic>Order now <Arrow /></Link>

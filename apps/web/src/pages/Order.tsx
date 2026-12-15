@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Split, Lite } from '../components/Split';
-import { BUNDLE_TINT, bundleById, flavourById, whatsapp } from '../data/site';
+import { BUNDLE_TINT, PRICE_NAIRA, bundleById, flavourById, whatsapp } from '../data/site';
 import { DatePicker, Select } from '../features/checkout/Pickers';
 import { OrderSuccess } from '../features/checkout/OrderSuccess';
 import { AddressField } from '../features/checkout/AddressField';
@@ -14,7 +14,7 @@ const input =
   'transition placeholder:text-whip/40 focus:bg-whip/15 focus:shadow-[inset_0_0_0_2px_var(--whip)] focus:outline-none';
 
 export default function Order() {
-  useTitle('Order — Nitecap', 'Order Nitecap online and pay securely with Paystack. ₦5,000 per can, delivery across Nigeria from ₦3,500.');
+  useTitle('Order — Nitecap', 'Order Nitecap online and pay securely with Paystack. Cocktails ₦6,000 a can, mocktail ₦5,000, delivery across Nigeria from ₦3,500.');
   const co = useCheckout();
   const [when, setWhen] = useState<'asap' | 'scheduled'>('asap');
   const mobile = useMediaQuery('(max-width: 900px)');
@@ -58,7 +58,7 @@ export default function Order() {
       <section className="page-hero on-light !border-b-0 !pb-[clamp(30px,4vw,50px)]" aria-labelledby="ph">
         <Split as="h1" id="ph">Ready when <Lite>you are.</Lite></Split>
         <p className="lede" data-reveal style={{ '--d': 0.3 } as CSSProperties}>
-          Pick your cans, tell us where to bring them, and pay securely with Paystack. ₦5,000 per can, delivery from ₦3,500 depending on where you are.
+          Pick your cans, tell us where to bring them, and pay securely with Paystack. Cocktails are ₦6,000 a can, the mocktail ₦5,000, and delivery starts at ₦3,500 depending on where you are.
         </p>
         <ol className="order-steps mt-[30px]" data-reveal style={{ '--d': 0.4 } as CSSProperties}>
           <li>Pick your flavours</li><li>Pay with Paystack</li><li>We deliver to you</li>
@@ -391,6 +391,8 @@ function BundleCard({ product, index, quantity, disabled, bump, onChange }: {
   }, [bump]);
   const inCart = quantity > 0;
   const perCan = Math.round(product.price / (product.cans || 1));
+  // versus buying the same number of single cans
+  const saving = (product.cans || 1) * PRICE_NAIRA * 100 - product.price;
   const btn = 'grid size-[38px] place-items-center rounded-full text-lg leading-none transition active:scale-[.88] disabled:cursor-not-allowed disabled:opacity-40';
 
   return (
@@ -405,6 +407,9 @@ function BundleCard({ product, index, quantity, disabled, bump, onChange }: {
           src={bundle?.image ?? `/bundles/${product.image}`} loading="lazy"
           alt={`${product.name}: ${product.cans} cans of Nitecap for ${money(product.price)}`}
         />
+        {saving > 0 && (
+          <span className="absolute top-3 left-3 rounded-full bg-clay px-3 py-1.5 text-xs font-semibold tracking-wide text-whip">Save {money(saving)}</span>
+        )}
         <span aria-hidden="true" className={`serif absolute top-3 right-3 grid h-11 min-w-11 place-items-center rounded-full bg-clay px-2.5 text-lg font-semibold text-whip transition-transform duration-[450ms] ease-spring ${inCart ? 'scale-100' : 'scale-0'}`}>
           {inCart ? `×${quantity}` : ''}
         </span>

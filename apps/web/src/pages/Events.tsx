@@ -3,7 +3,7 @@ import { CtaBand } from '../components/CtaBand';
 import { Arrow } from '../components/Icons';
 import { PageHero } from '../components/PageHero';
 import { Lite, Split } from '../components/Split';
-import { CONTACT, FLAVOURS, PRICE_NAIRA, whatsapp } from '../data/site';
+import { CONTACT, FLAVOURS, MOCKTAIL_PRICE_NAIRA, PRICE_NAIRA, whatsapp } from '../data/site';
 import { useTitle } from '../hooks/useTitle';
 
 const EVENT_MSG = "Hi Nitecap! I'd like to order for an event. Date: , Location: , Guests: , Flavours: ";
@@ -117,7 +117,7 @@ function Calculator() {
   return (
     <section className="section !pt-0" id="calculator" aria-labelledby="calc-t">
       <Split id="calc-t" className="section-title">How many cans <Lite>do you need?</Lite></Split>
-      <div className="price-pill" data-reveal="scale"><b>{naira(PRICE_NAIRA)}</b><span>per can · cocktails &amp; mocktails · mix &amp; match</span></div>
+      <div className="price-pill" data-reveal="scale"><b>{naira(PRICE_NAIRA)}</b><span>per cocktail can · mocktail {naira(MOCKTAIL_PRICE_NAIRA)} · mix &amp; match</span></div>
       <div className="grid grid-cols-1 overflow-hidden rounded-brand shadow-[inset_0_0_0_1.5px_var(--clay)] min-[861px]:grid-cols-2" data-reveal>
         <div className="bg-whip-2 p-[clamp(28px,4vw,56px)]">
           <label htmlFor="guests" className={label}>Expected guests</label>
@@ -143,7 +143,8 @@ function Calculator() {
           <div>
             <span className="mb-1.5 block caps text-whip-dim">Estimated cost</span>
             <b className="serif block text-[clamp(24px,2.6vw,38px)] leading-none font-semibold tabular-nums">
-              {naira(lo * PRICE_NAIRA)} – {naira(hi * PRICE_NAIRA)}
+              {/* low end all mocktail, high end all cocktails */}
+              {naira(lo * MOCKTAIL_PRICE_NAIRA)} – {naira(hi * PRICE_NAIRA)}
             </b>
           </div>
           <div className="flex min-h-[26px] flex-wrap gap-1.5" aria-hidden="true">

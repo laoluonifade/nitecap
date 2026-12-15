@@ -1,8 +1,9 @@
 import { Problem } from '../common/problem';
 import { Dict, get, isDict, isInt, parseJson, pyEq, pyLen, pyStrip, PY_WS } from '../common/py';
 
-/** Kobo per single can; never accept prices from the browser. */
-export const PRICE = 500000;
+/** Kobo per single can; never accept prices from the browser. Cocktails ₦6,000, the mocktail ₦5,000. */
+export const PRICE = 600000;
+export const MOCKTAIL_PRICE = 500000;
 
 /**
  * [id, name, kind, image filename, price in kobo, cans per unit].
@@ -14,7 +15,7 @@ export const PRODUCTS: ReadonlyArray<readonly [string, string, string, string, n
   ['strawberry-rush', 'Strawberry Rush', 'Cocktail', 'strawberry-bliss.jpg', PRICE, 1],
   ['passion-star', 'Passion Star', 'Cocktail', 'pornstar-martini.jpg', PRICE, 1],
   ['long-nite', 'Long Nite', 'Cocktail', 'long-island.jpg', PRICE, 1],
-  ['strawberry-bliss', 'Strawberry Bliss', 'Mocktail', 'strawberry-bliss.jpg', PRICE, 1],
+  ['strawberry-bliss', 'Strawberry Bliss', 'Mocktail', 'strawberry-bliss.jpg', MOCKTAIL_PRICE, 1],
   ['solo-night', 'Solo Night', 'Bundle', 'solo-night.jpg', 1000000, 2],
   ['date-night', 'Date Night', 'Bundle', 'date-night.jpg', 2400000, 4],
   ['gift-box', 'Gift Box', 'Bundle', 'gift-box.jpg', 3000000, 6],
