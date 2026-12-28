@@ -1,13 +1,24 @@
 import { Injectable } from '@nestjs/common';
 import { Problem } from '../common/problem';
-import { Dict, get, item, pyEq, pyIter, pyLt } from '../common/py';
+import { log } from '../common/log';
+import { Dict, get, item, pyEq } from '../common/py';
+import { OrderStore } from '../orders/order-store.service';
 import { PaystackService } from '../paystack/paystack.service';
 import { ready, textField, validate } from './orders';
 import { extract, orderReference, signature } from './signing';
 
 @Injectable()
 export class CheckoutService {
-  constructor(private readonly paystack: PaystackService) {}
+  constructor(private readonly paystack: PaystackService, private readonly store: OrderStore) {}
+
+  /** Saving to our database must never break a customer's checkout or payment check. */
+  private async quietly(what: string, task: () => Promise<void>): Promise<void> {
+    try {
+      await task();
+    } catch (error) {
+      log(`orders: could not ${what} (${error instanceof Error ? error.message.slice(0, 120) : 'unknown error'})`);
+    }
+  }
 
   /** Creates (or idempotently re-reads) the Paystack transaction for a browser checkout. */
   async initialize(payload: Dict): Promise<Dict> {
@@ -60,6 +71,8 @@ export class CheckoutService {
       if (!pyEq(get(data, 'reference'), reference) || typeof get(data, 'access_code') !== 'string') {
         throw new Problem('Unable to start payment. Please contact Nitecap.', 502);
       }
+      await this.quietly('save checkout', () =>
+        this.store.recordCheckout(reference, clean, amount, new Date(record.created_at * 1000)));
       return { reference, access_code: get(data, 'access_code') };
     } catch (error) {
       if (error instanceof Problem) error.reference = reference;
@@ -74,6 +87,9 @@ export class CheckoutService {
     if (result === null) throw new Problem('Payment has not been started. Please retry checkout.', 404);
     const payment = item(result, 'data');
     const record = extract(payment);
+    if (get(payment, 'status') === 'success') {
+      await this.quietly('record payment', () => this.store.recordPayment(record, payment));
+    }
     return {
       reference,
       status: get(payment, 'status') === 'success' ? 'paid' : 'pending',
@@ -83,32 +99,14 @@ export class CheckoutService {
     };
   }
 
-  /** One page (100 provider transactions) of signed Nitecap orders, for the private order desk. */
-  async listOrders(page: number): Promise<Dict> {
-    const result = await this.paystack.request('/transaction?perPage=100&page=' + page);
-    const orders: Dict[] = [];
-    for (const payment of pyIter(item(result, 'data'))) {
-      const ref = get(payment, 'reference', '');
-      if (typeof ref !== 'string' || !ref.startsWith('NC-')) continue;
-      let record: Dict;
-      try {
-        record = extract(payment);
-      } catch (error) {
-        if (error instanceof Problem) continue;
-        throw error;
-      }
-      const paid = get(payment, 'status') === 'success';
-      orders.push({
-        reference: item(record, 'reference'),
-        payload: item(record, 'order'),
-        amount: item(record, 'amount'),
-        charged_amount: item(payment, 'amount'),
-        created_at: item(record, 'created_at'),
-        paid_at: paid ? get(payment, 'paid_at') : null,
-        status: paid ? 'paid' : get(payment, 'status', 'pending'),
-      });
-    }
-    const pagination = get(result, 'meta', {});
-    return { orders, page, has_more: pyLt(page, get(pagination, 'pageCount', page)) };
+  /** Paystack webhook: confirm the transaction with Paystack itself, then store it as paid. */
+  async handleChargeSuccess(event: Dict): Promise<void> {
+    const reference = get(event, 'reference');
+    if (typeof reference !== 'string' || !/^NC-[a-f0-9]{32}$/.test(reference) || !this.store.enabled) return;
+    const result = await this.paystack.request('/transaction/verify/' + reference, undefined, true);
+    if (!result) return;
+    const payment = item(result, 'data');
+    if (get(payment, 'status') !== 'success') return;
+    await this.store.recordPayment(extract(payment), payment);
   }
 }

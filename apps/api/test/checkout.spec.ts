@@ -37,9 +37,6 @@ class FakePaystack {
       if (value === undefined && !missingOk) throw new Problem('Not found', 404);
       return value ? { status: true, data: value } : null;
     }
-    if (path.startsWith('/transaction?')) {
-      return { status: true, data: Object.values(this.ledger), meta: { pageCount: 2 } };
-    }
     throw new Error('unexpected path ' + path);
   }
 }
@@ -249,13 +246,12 @@ describe('checkout (ported from test_server.py)', () => {
     expect((await call('/api/verify', { reference: ref, status: 'success' }))[1].status).toBe('pending');
   });
 
-  it('admin requires token and paginates private orders', async () => {
+  it('without a database checkout still works and the admin dashboard stays locked', async () => {
     await initialize();
-    expect((await call('/api/admin/orders'))[0]).toBe(401);
-    const [code, result] = await call('/api/admin/orders', undefined, { Authorization: 'Bearer ' + 't'.repeat(48) });
-    expect(code).toBe(200);
-    expect(result.has_more).toBe(true);
-    expect((result.orders as any)[0].payload.customer.email).toBe('buyer@example.com');
+    // the old shared-token desk is gone: a token is not a session
+    expect((await call('/api/admin/orders', undefined, { Authorization: 'Bearer ' + 't'.repeat(48) }))[0]).toBe(401);
+    expect(await call('/api/admin/login', { username: 'admin', password: 'whatever-password' }))
+      .toEqual([503, { error: 'The order database is not set up yet.', reference: null }]);
   });
 
   it('disabled checkout and untrusted origin', async () => {
@@ -363,15 +359,12 @@ describe('HTTP edge behaviour kept from server.py', () => {
     expect(res.headers['access-control-allow-headers']).toBe('Content-Type, Authorization');
   });
 
-  it('validates admin pages and hides internal errors', async () => {
-    const auth = { Authorization: 'Bearer ' + 't'.repeat(48) };
-    expect((await request(server).get('/api/admin/orders?page=0').set(auth)).status).toBe(400);
-    expect((await request(server).get('/api/admin/orders?page=abc').set(auth)).status).toBe(400);
-    expect((await request(server).get('/api/admin/orders?page=&page=2').set(auth)).body.page).toBe(2);
+  it('hides internal errors', async () => {
     jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
     const moduleFake = app.get(PaystackService) as unknown as FakePaystack;
     jest.spyOn(moduleFake, 'request').mockRejectedValue(new Error('secret internals'));
-    const res = await request(server).get('/api/admin/orders').set(auth);
+    const res = await request(server).post('/api/verify').set('Content-Type', 'application/json')
+      .send(JSON.stringify({ reference: 'NC-' + 'a'.repeat(32) }));
     expect([res.status, res.body]).toEqual([500, { error: 'Something went wrong. Please retry or contact Nitecap.' }]);
   });
 

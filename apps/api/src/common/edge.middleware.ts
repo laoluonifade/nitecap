@@ -3,7 +3,9 @@ import { Problem } from './problem';
 import { applyBaseHeaders, header, origins, RawRequest, send, sendError } from './http';
 
 export const MAX_BODY_BYTES = 32768;
-const BODY_ROUTES = new Set(['/api/orders', '/api/verify', '/api/paystack/webhook']);
+const BODY_ROUTES = new Set(['/api/orders', '/api/verify', '/api/paystack/webhook', '/api/admin/login']);
+const STATUS_ROUTE = /^\/api\/admin\/orders\/NC-[a-f0-9]{32}\/status$/;
+const takesBody = (path: string) => BODY_ROUTES.has(path) || STATUS_ROUTE.test(path);
 
 export function pathOf(req: Request): string {
   const url = req.originalUrl ?? req.url;
@@ -35,7 +37,7 @@ function readBody(req: Request, length: number): Promise<Buffer> {
  * Runs before Nest routing for every request:
  * - security + CORS headers (CORS only for allowed origins),
  * - OPTIONS preflight and HEAD handled exactly like server.py (Express would otherwise auto-answer them),
- * - POST bodies for the three JSON endpoints: Content-Length must be 1..32768 bytes, raw bytes kept on
+ * - POST bodies for the JSON endpoints (checkout, webhook, admin login and status changes): Content-Length must be 1..32768 bytes, raw bytes kept on
  *   req.rawBody (needed for the webhook HMAC). Content-Type is not consulted, as in server.py.
  */
 export function edgeMiddleware(req: Request, res: Response, next: NextFunction): void {
@@ -49,7 +51,7 @@ export function edgeMiddleware(req: Request, res: Response, next: NextFunction):
       return;
     }
     if (req.method === 'OPTIONS' || req.method === 'HEAD') throw unmatched(req.method, path);
-    if (req.method === 'POST' && BODY_ROUTES.has(path)) {
+    if (req.method === 'POST' && takesBody(path)) {
       const declared = header(req, 'content-length');
       const length = declared ? Number(declared) : 0;
       if (!Number.isInteger(length)) throw new Problem('Invalid request.');
