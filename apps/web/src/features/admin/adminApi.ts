@@ -1,7 +1,14 @@
-import { ApiError, api } from '../../lib/api';
+import { ApiError, API_BASE, api } from '../../lib/api';
 
 export type Status = 'new' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type Range = '7d' | '30d' | '90d' | 'all';
+export type Channel = 'website' | 'in_person' | 'whatsapp' | 'instagram' | 'event' | 'other';
+export const CHANNEL_LABEL: Record<Channel, string> = {
+  website: 'Website', in_person: 'In person', whatsapp: 'WhatsApp', instagram: 'Instagram', event: 'Event', other: 'Other',
+};
+/** the ones a person can log; website orders arrive on their own */
+export const LOGGABLE: Exclude<Channel, 'website'>[] = ['in_person', 'whatsapp', 'instagram', 'event', 'other'];
+export interface Attachment { id: string; name: string; type: string; size: number }
 
 export interface AdminOrder {
   reference: string;
@@ -19,6 +26,10 @@ export interface AdminOrder {
   created_at: string;
   paid_at: string | null;
   updated_at: string;
+  channel: Channel;
+  delivery_date: string | null;
+  created_by: string | null;
+  attachments: Attachment[];
 }
 export interface OrderPage { orders: AdminOrder[]; total: number; page: number; pages: number }
 
@@ -30,6 +41,7 @@ export interface Stats {
   series: { unit: 'day' | 'month'; points: { label: string; revenue: number; orders: number }[] };
   products: { id: string; name: string; quantity: number; revenue: number }[];
   zones: { label: string; orders: number }[];
+  channels: { channel: Channel; orders: number; revenue: number }[];
   statuses: Record<Status, number>;
   to_deliver: number;
   unpaid_checkouts: number;
@@ -69,6 +81,46 @@ export async function adminApi<T>(path: string, onSignedOut: () => void, body?: 
     throw error;
   }
 }
+
+export interface NewSale {
+  channel: Exclude<Channel, 'website'>;
+  sale_date: string;
+  items: { id: string; quantity: number }[];
+  total_naira: number;
+  customer_name: string;
+  customer_phone: string;
+  address: string;
+  delivery_date: string | null;
+  notes: string;
+  attachments: { name: string; data: string }[];
+}
+
+/** The file bytes, fetched with the session token (a plain link can't carry it). */
+export async function fetchAttachment(id: string, onSignedOut: () => void): Promise<Blob> {
+  const s = session.get();
+  if (!s) { onSignedOut(); throw new ApiError('Please sign in.', 401); }
+  const res = await fetch(`${API_BASE}/api/admin/attachments/${id}`, { headers: { Authorization: `Bearer ${s.token}` } });
+  if (res.status === 401) { session.clear(); onSignedOut(); }
+  if (!res.ok) throw new ApiError('Could not open that file.', res.status);
+  return res.blob();
+}
+
+/** File → base64 (no data: prefix) for the JSON body. */
+export const toBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
+  reader.onerror = () => reject(new Error(`Could not read ${file.name}.`));
+  reader.readAsDataURL(file);
+});
+
+export const fileSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+/** "Sat 3 Jan 2027" from "2027-01-03" */
+export const dayLong = (day: string) =>
+  new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+/** today in Lagos as YYYY-MM-DD */
+export const lagosToday = () => new Date(Date.now() + 3600_000).toISOString().slice(0, 10);
 
 /* ---------- formatting ---------- */
 

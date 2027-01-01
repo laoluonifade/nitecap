@@ -1,11 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 import { Problem } from './problem';
 import { applyBaseHeaders, header, origins, RawRequest, send, sendError } from './http';
+import { MAX_SALE_BODY_BYTES } from '../orders/manual-sale';
 
 export const MAX_BODY_BYTES = 32768;
 const BODY_ROUTES = new Set(['/api/orders', '/api/verify', '/api/paystack/webhook', '/api/admin/login']);
-const STATUS_ROUTE = /^\/api\/admin\/orders\/NC-[a-f0-9]{32}\/status$/;
-const takesBody = (path: string) => BODY_ROUTES.has(path) || STATUS_ROUTE.test(path);
+const ORDER_ACTION = /^\/api\/admin\/orders\/(NC|MN)-[a-f0-9]{32}\/(status|delete)$/;
+/** Logging a sale carries attachments, so only that route gets a bigger allowance. */
+const SALE_ROUTE = '/api/admin/orders';
+const bodyLimit = (path: string): number =>
+  path === SALE_ROUTE ? MAX_SALE_BODY_BYTES : BODY_ROUTES.has(path) || ORDER_ACTION.test(path) ? MAX_BODY_BYTES : 0;
 
 export function pathOf(req: Request): string {
   const url = req.originalUrl ?? req.url;
@@ -37,7 +41,8 @@ function readBody(req: Request, length: number): Promise<Buffer> {
  * Runs before Nest routing for every request:
  * - security + CORS headers (CORS only for allowed origins),
  * - OPTIONS preflight and HEAD handled exactly like server.py (Express would otherwise auto-answer them),
- * - POST bodies for the JSON endpoints (checkout, webhook, admin login and status changes): Content-Length must be 1..32768 bytes, raw bytes kept on
+ * - POST bodies for the JSON endpoints (checkout, webhook, admin login, status changes, deletes): Content-Length must be 1..32768 bytes
+ *   (logging a sale with attachments: up to ~16 MB), raw bytes kept on
  *   req.rawBody (needed for the webhook HMAC). Content-Type is not consulted, as in server.py.
  */
 export function edgeMiddleware(req: Request, res: Response, next: NextFunction): void {
@@ -51,11 +56,12 @@ export function edgeMiddleware(req: Request, res: Response, next: NextFunction):
       return;
     }
     if (req.method === 'OPTIONS' || req.method === 'HEAD') throw unmatched(req.method, path);
-    if (req.method === 'POST' && takesBody(path)) {
+    const limit = req.method === 'POST' ? bodyLimit(path) : 0;
+    if (limit) {
       const declared = header(req, 'content-length');
       const length = declared ? Number(declared) : 0;
       if (!Number.isInteger(length)) throw new Problem('Invalid request.');
-      if (!(length > 0 && length <= MAX_BODY_BYTES)) throw new Problem('Request too large or empty.', 413);
+      if (!(length > 0 && length <= limit)) throw new Problem('Request too large or empty.', 413);
       readBody(req, length).then(
         (raw) => {
           (req as RawRequest).rawBody = raw;

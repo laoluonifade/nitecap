@@ -45,6 +45,7 @@ Single cocktail cans cost ₦6,000 and the Strawberry Bliss mocktail ₦5,000, b
 - References are deterministic per checkout attempt, so retries never create a second transaction.
 - Payment is confirmed only by server-side verification or a signed webhook — never by the browser.
 - The private **admin dashboard** at `/admin` (`/orders` redirects there): sign in with the seeded username and password to see revenue, orders, cans sold, average order, best sellers, delivery areas, and every order with its status (New → Out for delivery → Delivered, or Cancelled). Sessions last 12 hours; 5 wrong passwords lock that username for 15 minutes on that network.
+- **Log a sale** on the dashboard records sales made outside the website (in person, WhatsApp, Instagram, events): date of sale (today or earlier), products and quantities, total paid, optional customer, delivery date (future allowed), address, notes and up to 5 PDF/photo attachments (5 MB each, stored in Postgres, viewable in the order panel). Logged sales count in every stat, show who logged them, can be filtered by channel, and can be deleted; website orders can only be cancelled.
 
 ## Deploy (Render)
 

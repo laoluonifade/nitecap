@@ -1,8 +1,11 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { Pool, type QueryResultRow } from 'pg';
+import { Pool, types, type PoolClient, type QueryResultRow } from 'pg';
 import { log } from '../common/log';
 import { Problem } from '../common/problem';
 import { seedAdminFromEnv } from '../admin/auth';
+
+// DATE columns come back as 'YYYY-MM-DD' strings, not Dates shifted into the server's timezone
+types.setTypeParser(1082, (value: string) => value);
 
 /**
  * Tables are created on startup (idempotent), so a fresh Render Postgres needs no manual step.
@@ -40,6 +43,23 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS orders_paid_created ON orders (payment_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_status ON orders (status);
+
+-- sales logged by hand (in person, WhatsApp, Instagram, ...) sit next to website orders
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT 'website';
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_date DATE;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS created_by TEXT;
+CREATE INDEX IF NOT EXISTS orders_channel ON orders (channel);
+
+CREATE TABLE IF NOT EXISTS attachments (
+  id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_reference TEXT NOT NULL REFERENCES orders (reference) ON DELETE CASCADE,
+  filename        TEXT NOT NULL,
+  content_type    TEXT NOT NULL,
+  size            INTEGER NOT NULL,
+  data            BYTEA NOT NULL,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS attachments_order ON attachments (order_reference);
 `;
 
 /** Postgres access. Optional: without DATABASE_URL checkout still works, the dashboard says it isn't set up. */
@@ -98,5 +118,22 @@ export class DbService implements OnModuleInit, OnModuleDestroy {
     if (!this.pool) throw new Problem('The order database is not set up yet.', 503);
     const result = await this.pool.query<T>(text, params);
     return result.rows;
+  }
+
+  /** Run several statements as one unit: all of them are saved, or none. */
+  async transaction<R>(work: (query: <T extends QueryResultRow = QueryResultRow>(text: string, params?: unknown[]) => Promise<T[]>) => Promise<R>): Promise<R> {
+    if (!this.pool) throw new Problem('The order database is not set up yet.', 503);
+    const client: PoolClient = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await work(async (text, params = []) => (await client.query(text, params)).rows);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 }

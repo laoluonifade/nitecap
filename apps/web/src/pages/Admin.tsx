@@ -4,14 +4,29 @@ import { BUNDLES, FLAVOURS } from '../data/site';
 import { useTitle } from '../hooks/useTitle';
 import { ApiError } from '../lib/api';
 import {
-  adminApi, login, naira, nairaShort, session, STATUS_LABEL, when,
-  type AdminOrder, type OrderPage, type Range, type Session, type Stats, type Status,
+  adminApi, CHANNEL_LABEL, dayLong, fetchAttachment, fileSize, login, naira, nairaShort, session, STATUS_LABEL, when,
+  type AdminOrder, type Attachment, type Channel, type NewSale, type OrderPage, type Range, type Session, type Stats, type Status,
 } from '../features/admin/adminApi';
 import { RevenueChart } from '../features/admin/RevenueChart';
+import { FileBadge, SaleForm } from '../features/admin/SaleForm';
 
 const card = 'rounded-[20px] bg-whip-light shadow-[inset_0_0_0_1px_var(--line-light)]';
 const imageFor = (id: string) => FLAVOURS.find(f => f.id === id)?.image ?? BUNDLES.find(b => b.id === id)?.image;
 const tintFor = (id: string) => FLAVOURS.find(f => f.id === id)?.tint ?? '#f6a21a';
+const manual = (o: AdminOrder) => o.channel !== 'website';
+const nameOf = (o: AdminOrder) => o.customer.name || `${CHANNEL_LABEL[o.channel]} sale`;
+/** logged sales only have a day; website orders have the exact time */
+const placed = (o: AdminOrder) => (manual(o) ? dayLong(new Date(Date.parse(o.created_at) + 3600_000).toISOString().slice(0, 10)) : when(o.created_at));
+const CHANNEL_DOT: Record<Channel, string> = {
+  website: '#1f2837', in_person: '#f6a21a', whatsapp: '#25d366', instagram: '#d62976', event: '#8b5cf6', other: '#8a8f98',
+};
+function ChannelTag({ channel }: { channel: Channel }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] whitespace-nowrap text-clay-soft">
+      <i className="size-1.5 flex-none rounded-full" style={{ background: CHANNEL_DOT[channel] }} aria-hidden="true" />{CHANNEL_LABEL[channel]}
+    </span>
+  );
+}
 
 /** Private order dashboard at /admin. Not linked from the site and not indexed. */
 export default function Admin() {
@@ -93,6 +108,8 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
   const [list, setList] = useState<OrderPage | null>(null);
   const [open, setOpen] = useState<AdminOrder | null>(null);
   const [menu, setMenu] = useState(false);
+  const [logging, setLogging] = useState(false);
+  const [channel, setChannel] = useState<Channel | 'all'>('all');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const call = useCallback(<T,>(path: string, body?: unknown) => adminApi<T>(path, onSignOut, body), [onSignOut]);
@@ -103,9 +120,9 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
   }, [call, range]);
   const loadOrders = useCallback(async () => {
     if (view !== 'orders') return;
-    try { setList(await call<OrderPage>(`/api/admin/orders?status=${filter}&page=${page}&q=${encodeURIComponent(q)}`)); }
+    try { setList(await call<OrderPage>(`/api/admin/orders?status=${filter}&channel=${channel}&page=${page}&q=${encodeURIComponent(q)}`)); }
     catch (e) { if (!(e instanceof ApiError && e.status === 401)) setError((e as Error).message); }
-  }, [call, view, filter, page, q]);
+  }, [call, view, filter, channel, page, q]);
 
   useEffect(() => { loadStats(); }, [loadStats]);
   useEffect(() => { const t = setTimeout(loadOrders, q ? 250 : 0); return () => clearTimeout(t); }, [loadOrders, q]);
@@ -122,15 +139,28 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
     setMenu(false);
     window.scrollTo({ top: 0 });
   };
+  const createSale = (sale: NewSale) => call<AdminOrder>('/api/admin/orders', sale);
+  const saleSaved = (o: AdminOrder) => {
+    setLogging(false);
+    setToast(`Sale logged: ${naira(o.amount)} · ${CHANNEL_LABEL[o.channel]}.`);
+    setOpen(o);
+    loadStats(); loadOrders();
+  };
+  const deleteSale = async (o: AdminOrder) => {
+    await call(`/api/admin/orders/${o.reference}/delete`, {});
+    setOpen(null);
+    setToast('Sale deleted.');
+    loadStats(); loadOrders();
+  };
   const changeStatus = async (o: AdminOrder, status: Status) => {
     const updated = await call<AdminOrder>(`/api/admin/orders/${o.reference}/status`, { status });
     setOpen(updated);
-    setToast(`${o.customer.name.split(' ')[0]}'s order is now ${STATUS_LABEL[status].toLowerCase()}.`);
+    setToast(`${o.customer.name ? `${o.customer.name.split(' ')[0]}'s order` : 'The sale'} is now ${STATUS_LABEL[status].toLowerCase()}.`);
     loadStats(); loadOrders();
   };
 
   const sidebar = (
-    <Sidebar view={view} filter={filter} counts={stats?.statuses} me={me} onGo={go} onSignOut={onSignOut} />
+    <Sidebar view={view} filter={filter} counts={stats?.statuses} me={me} onGo={go} onSignOut={onSignOut} onLog={() => { setMenu(false); setLogging(true); }} />
   );
 
   return (
@@ -144,12 +174,18 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
           <Icon d="M4 7h16M4 12h16M4 17h10" />
         </button>
         <img src="/brand/logo-wide-on-light.svg" alt="Nitecap" className="h-6" />
-        {!!stats?.statuses.new && (
-          <button type="button" onClick={() => go('orders', 'new')}
-            className="ml-auto rounded-full bg-sun px-3 py-1.5 text-[13px] font-semibold tabular-nums">
-            {stats.statuses.new} new
+        <div className="ml-auto flex items-center gap-2">
+          {!!stats?.statuses.new && (
+            <button type="button" onClick={() => go('orders', 'new')}
+              className="rounded-full bg-sun px-3 py-1.5 text-[13px] font-semibold tabular-nums">
+              {stats.statuses.new} new
+            </button>
+          )}
+          <button type="button" onClick={() => setLogging(true)} aria-label="Log a sale"
+            className="grid size-9 place-items-center rounded-full bg-clay text-whip transition hover:bg-clay-2">
+            <Icon d="M12 5v14M5 12h14" />
           </button>
-        )}
+        </div>
       </header>
 
       <main className="px-[clamp(16px,3.2vw,44px)] pt-6 pb-20 lg:pt-10">
@@ -158,11 +194,13 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
           {view === 'overview'
             ? <Overview stats={stats} range={range} onRange={setRange} onOrders={() => go('orders', 'new')} />
             : <Orders filter={filter} list={list} q={q} onSearch={v => { setQ(v); setPage(1); }}
+                channel={channel} onChannel={c => { setChannel(c); setPage(1); }}
                 counts={stats?.statuses} onFilter={f => go('orders', f)} page={page} onPage={setPage} onOpen={setOpen} />}
         </div>
       </main>
 
-      {open && <OrderDrawer order={open} onClose={() => setOpen(null)} onStatus={changeStatus} />}
+      {open && <OrderDrawer order={open} onClose={() => setOpen(null)} onStatus={changeStatus} onDelete={deleteSale} onSignedOut={onSignOut} />}
+      {logging && <SaleForm onClose={() => setLogging(false)} onSaved={saleSaved} create={createSale} />}
       {toast && (
         <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-clay px-5 py-3 text-sm text-whip shadow-[0_14px_40px_rgb(0_0_0/30%)] lg:ml-[132px]">{toast}</div>
       )}
@@ -185,16 +223,22 @@ const ICON = {
   signOut: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
 };
 
-function Sidebar({ view, filter, counts, me, onGo, onSignOut }: {
+function Sidebar({ view, filter, counts, me, onGo, onSignOut, onLog }: {
   view: View; filter: Filter; counts?: Record<Status, number>; me: Session;
-  onGo: (v: View, f?: Filter) => void; onSignOut: () => void;
+  onGo: (v: View, f?: Filter) => void; onSignOut: () => void; onLog: () => void;
 }) {
   const item = (active: boolean) =>
     `flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[15px] transition ${active ? 'bg-whip/12 text-whip' : 'text-whip-dim hover:bg-whip/6 hover:text-whip'}`;
   return (
     <nav aria-label="Dashboard" className="flex h-full flex-col bg-clay text-whip">
-      <div className="px-6 pt-7 pb-8">
+      <div className="px-6 pt-7 pb-6">
         <img src="/brand/logo-wide-on-dark.svg" alt="Nitecap" className="h-7" />
+      </div>
+      <div className="px-3 pb-5">
+        <button type="button" onClick={onLog}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-sun px-3 py-2.5 text-[15px] font-semibold text-clay transition hover:bg-whip">
+          <Icon d="M12 5v14M5 12h14" className="size-[18px]" /> Log a sale
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto px-3">
@@ -299,7 +343,13 @@ function Overview({ stats, range, onRange, onOrders }: { stats: Stats | null; ra
         {stats ? <RevenueChart series={stats.series} /> : <div className="h-[248px] animate-pulse rounded-xl bg-clay/5" />}
       </section>
 
-      <div className="mt-3 grid gap-3 md:grid-cols-2">
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <section className={`${card} p-5`}>
+          <h2 className="mb-4 text-[20px]">Sales by channel</h2>
+          {stats && (stats.channels.length
+            ? <BarList rows={stats.channels.map(c => ({ key: c.channel, label: CHANNEL_LABEL[c.channel], value: c.revenue, detail: `${c.orders} ${c.orders === 1 ? 'sale' : 'sales'} · ${nairaShort(c.revenue)}` }))} />
+            : <Empty>No sales in this period yet.</Empty>)}
+        </section>
         <section className={`${card} p-5`}>
           <h2 className="mb-4 text-[20px]">Best sellers</h2>
           {stats && (stats.products.length
@@ -319,8 +369,9 @@ function Overview({ stats, range, onRange, onOrders }: { stats: Stats | null; ra
 
 /* ================= orders ================= */
 
-function Orders({ filter, list, q, onSearch, counts, onFilter, page, onPage, onOpen }: {
+function Orders({ filter, list, q, onSearch, channel, onChannel, counts, onFilter, page, onPage, onOpen }: {
   filter: Filter; list: OrderPage | null; q: string; onSearch: (q: string) => void;
+  channel: Channel | 'all'; onChannel: (c: Channel | 'all') => void;
   counts?: Record<Status, number>; onFilter: (f: Filter) => void;
   page: number; onPage: (p: number) => void; onOpen: (o: AdminOrder) => void;
 }) {
@@ -334,12 +385,20 @@ function Orders({ filter, list, q, onSearch, counts, onFilter, page, onPage, onO
             {list ? `${list.total} ${list.total === 1 ? 'order' : 'orders'}${filter === 'unpaid' ? ' · started checkout but didn’t pay' : ''}` : ''}
           </p>
         </div>
-        <label className="relative w-full sm:w-[300px]">
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+        <div className="sm:w-[190px]">
+          <LightSelect compact hideLabel label="Channel" value={channel} onChange={onChannel}
+            options={(['all', 'website', 'in_person', 'whatsapp', 'instagram', 'event', 'other'] as const).map(c => ({
+              value: c, node: c === 'all' ? <span>All channels</span> : <span className="inline-flex items-center gap-2"><i className="size-2 rounded-full" style={{ background: CHANNEL_DOT[c] }} aria-hidden="true" />{CHANNEL_LABEL[c]}</span>,
+            }))} />
+        </div>
+        <label className="relative w-full sm:w-[280px]">
           <span className="sr-only">Search orders</span>
           <Icon d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" className="pointer-events-none absolute top-1/2 left-3.5 size-[18px] -translate-y-1/2 text-clay-soft" />
-          <input type="search" value={q} onChange={e => onSearch(e.target.value)} placeholder="Name, phone, email, address"
+          <input type="search" value={q} onChange={e => onSearch(e.target.value)} placeholder="Name, phone, address, notes"
             className="w-full rounded-full bg-whip-light py-2.5 pr-4 pl-10 text-[15px] shadow-[inset_0_0_0_1px_var(--line-light)] focus:shadow-[inset_0_0_0_2px_var(--clay)] focus:outline-none" />
         </label>
+        </div>
       </div>
 
       {/* on phones the filters are also here, so switching doesn't need the menu */}
@@ -357,7 +416,7 @@ function Orders({ filter, list, q, onSearch, counts, onFilter, page, onPage, onO
       </div>
 
       {list === null ? <div className={`${card} h-48 animate-pulse`} /> : list.orders.length === 0 ? (
-        <div className={`${card} px-5 py-14 text-center text-clay-soft`}>{q ? `No orders match “${q}”.` : current.empty}</div>
+        <div className={`${card} px-5 py-14 text-center text-clay-soft`}>{q ? `No orders match “${q}”.` : channel !== 'all' ? `No ${CHANNEL_LABEL[channel]} orders here.` : current.empty}</div>
       ) : (
         <OrderList orders={list.orders} onOpen={onOpen} />
       )}
@@ -455,15 +514,24 @@ function OrderList({ orders, onOpen }: { orders: AdminOrder[]; onOpen: (o: Admin
         <tbody>
           {orders.map(o => (
             <tr key={o.reference} onClick={() => onOpen(o)} className="cursor-pointer border-b border-line-light transition last:border-0 hover:bg-clay/[.035]">
-              <td className="px-5 py-3.5 whitespace-nowrap text-clay-soft">{when(o.created_at)}</td>
+              <td className="px-5 py-3.5 whitespace-nowrap text-clay-soft">{placed(o)}</td>
               <td className="py-3.5 pr-4">
-                <button type="button" className="text-left font-semibold hover:underline" onClick={e => { e.stopPropagation(); onOpen(o); }}>{o.customer.name}</button>
-                <span className="block text-[12px] text-clay-soft">{o.customer.phone}</span>
+                <button type="button" className="text-left font-semibold hover:underline" onClick={e => { e.stopPropagation(); onOpen(o); }}>{nameOf(o)}</button>
+                <span className="flex flex-wrap items-center gap-x-2 text-[12px] text-clay-soft"><ChannelTag channel={o.channel} />{o.customer.phone && <span>{o.customer.phone}</span>}</span>
               </td>
               <td className="max-w-[260px] py-3.5 pr-4"><span className="line-clamp-2">{itemsLine(o)}</span><span className="text-[12px] text-clay-soft">{o.cans} cans</span></td>
               <td className="hidden max-w-[220px] py-3.5 pr-4 xl:table-cell">
-                <span className="block truncate">{o.fulfilment.label.split(' — ')[0]}</span>
-                <span className="block truncate text-[12px] text-clay-soft">{o.schedule ?? 'As soon as possible'}</span>
+                {manual(o) ? (
+                  <>
+                    <span className="block truncate">{o.delivery_date ? dayLong(o.delivery_date) : '—'}</span>
+                    {o.address && <span className="block truncate text-[12px] text-clay-soft">{o.address}</span>}
+                  </>
+                ) : (
+                  <>
+                    <span className="block truncate">{o.fulfilment.label.split(' — ')[0]}</span>
+                    <span className="block truncate text-[12px] text-clay-soft">{o.schedule ?? 'As soon as possible'}</span>
+                  </>
+                )}
               </td>
               <td className="py-3.5 text-right font-semibold whitespace-nowrap tabular-nums">{naira(o.amount)}</td>
               <td className="px-5 py-3.5 text-right"><StatusPill status={pillFor(o)} /></td>
@@ -477,12 +545,12 @@ function OrderList({ orders, onOpen }: { orders: AdminOrder[]; onOpen: (o: Admin
           <li key={o.reference}>
             <button type="button" onClick={() => onOpen(o)} className="block w-full px-4 py-3.5 text-left active:bg-clay/5">
               <div className="flex items-center justify-between gap-3">
-                <b className="truncate">{o.customer.name}</b>
+                <b className="truncate">{nameOf(o)}</b>
                 <span className="flex-none font-semibold tabular-nums">{naira(o.amount)}</span>
               </div>
               <p className="mt-0.5 line-clamp-1 text-[13px] text-clay-soft">{itemsLine(o)}</p>
               <div className="mt-2 flex items-center justify-between gap-3">
-                <span className="truncate text-[12px] text-clay-soft">{when(o.created_at)} · {o.fulfilment.label.split(' — ')[0]}</span>
+                <span className="flex min-w-0 items-center gap-2 truncate text-[12px] text-clay-soft">{placed(o)} · <ChannelTag channel={o.channel} /></span>
                 <StatusPill status={pillFor(o)} />
               </div>
             </button>
@@ -518,21 +586,34 @@ const DRAWER_ICON = {
   close: 'M6 6l12 12M18 6L6 18',
 };
 
-function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClose: () => void; onStatus: (o: AdminOrder, s: Status) => Promise<void> }) {
+function OrderDrawer({ order: o, onClose, onStatus, onDelete, onSignedOut }: {
+  order: AdminOrder; onClose: () => void; onStatus: (o: AdminOrder, s: Status) => Promise<void>;
+  onDelete: (o: AdminOrder) => Promise<void>; onSignedOut: () => void;
+}) {
   const [busy, setBusy] = useState<Status | null>(null);
+  const [viewing, setViewing] = useState<Attachment | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     panel.current?.focus();
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
     document.addEventListener('keydown', esc);
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
   }, [onClose]);
   const paid = o.payment_status === 'paid';
-  const first = o.customer.name.split(' ')[0];
+  const isManual = manual(o);
+  const first = o.customer.name.split(' ')[0] || 'them';
   const zone = o.fulfilment.label.split(' — ')[0];
+  const menuTotal = o.items.reduce((n, i) => n + i.unit_price * i.quantity, 0);
+  const phone = o.customer.phone.replace(/\s/g, '');
+  const remove = async () => {
+    if (!window.confirm('Delete this sale? This can’t be undone.')) return;
+    setDeleting(true); setErr('');
+    try { await onDelete(o); } catch (e) { setErr((e as Error).message); setDeleting(false); }
+  };
   const set = async (s: Status) => {
     setBusy(s); setErr('');
     try { await onStatus(o, s); } catch (e) { setErr((e as Error).message); } finally { setBusy(null); }
@@ -544,21 +625,23 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
     ? `Hi ${first}, it's Nitecap! About your order:`
     : `Hi ${first}, it's Nitecap! We saw you started an order but the payment didn't go through. Can we help?`;
   const contacts = [
-    { href: `tel:${o.customer.phone.replace(/\s/g, '')}`, label: `Call ${first}`, icon: <Icon d={DRAWER_ICON.phone} className="size-[19px]" />, tone: 'bg-clay text-whip hover:bg-clay-2' },
+    { href: `tel:${phone}`, label: `Call ${first}`, icon: <Icon d={DRAWER_ICON.phone} className="size-[19px]" />, tone: 'bg-clay text-whip hover:bg-clay-2' },
     { href: `https://wa.me/${waNumber(o.customer.phone)}?text=${encodeURIComponent(message)}`, label: `WhatsApp ${first}`, icon: <WhatsAppGlyph />, tone: 'bg-[#25d366] text-white hover:bg-[#1fb857]', external: true },
     { href: `mailto:${o.customer.email}`, label: `Email ${first}`, icon: <Icon d={DRAWER_ICON.mail} className="size-[19px]" />, tone: 'bg-whip text-clay shadow-[inset_0_0_0_1px_var(--line-light)] hover:bg-clay/5' },
-  ];
+  ].filter((_, i) => (i < 2 ? !!phone : !!o.customer.email));
 
   return (
     <div className="fixed inset-0 z-40">
+      {viewing && <AttachmentViewer file={viewing} onClose={() => setViewing(null)} onSignedOut={onSignedOut} />}
       <div className="absolute inset-0 bg-clay/40 backdrop-blur-[2px]" onClick={onClose} aria-hidden="true" />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="drawer-title"
         className="absolute inset-y-0 right-0 flex w-full max-w-[460px] flex-col bg-whip shadow-[-30px_0_60px_rgb(0_0_0/25%)] outline-none">
 
         <header className="flex items-start gap-3 px-5 pt-5 pb-4">
           <div className="min-w-0 flex-1">
-            <h2 id="drawer-title" className="truncate text-[26px] leading-tight">{o.customer.name}</h2>
-            <p className="mt-1 text-[13px] text-clay-soft">Placed {when(o.created_at)} · <b className="font-semibold text-clay tabular-nums">{naira(o.amount)}</b></p>
+            <h2 id="drawer-title" className="truncate text-[26px] leading-tight">{nameOf(o)}</h2>
+            <p className="mt-1 text-[13px] text-clay-soft">{isManual ? 'Sold' : 'Placed'} {placed(o)} · <b className="font-semibold text-clay tabular-nums">{naira(o.amount)}</b></p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><ChannelTag channel={o.channel} />{o.created_by && <span className="text-[12px] text-clay-soft">· logged by {o.created_by}</span>}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close"
             className="grid size-10 flex-none place-items-center rounded-full text-clay-soft transition hover:bg-clay/6 hover:text-clay">
@@ -578,7 +661,7 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
             </p>
           )}
 
-          <section aria-label="Contact" className={`${card} flex items-center gap-3 p-4`}>
+          {(phone || o.customer.email) && <section aria-label="Contact" className={`${card} flex items-center gap-3 p-4`}>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[15px] font-semibold tabular-nums">{o.customer.phone}</p>
               <p className="truncate text-[13px] text-clay-soft">{o.customer.email}</p>
@@ -592,8 +675,9 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
                 </a>
               ))}
             </div>
-          </section>
+          </section>}
 
+          {!isManual && (
           <section className={`${card} p-4`}>
             <h3 className={label}>{o.address ? 'Deliver to' : 'Fulfilment'}</h3>
             <div className="flex gap-3">
@@ -615,6 +699,30 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
               </a>
             )}
           </section>
+          )}
+
+          {isManual && (o.address || o.delivery_date) && (
+            <section className={`${card} p-4`}>
+              <h3 className={label}>Delivery</h3>
+              <div className="flex gap-3">
+                <span className="grid size-9 flex-none place-items-center rounded-full bg-clay/6"><Icon d={DRAWER_ICON.pin} className="size-[18px]" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[15px] leading-snug ${o.address ? '' : 'text-clay-soft'}`}>{o.address || 'No address added'}</p>
+                  {o.delivery_date && (
+                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-clay/6 px-2.5 py-1 text-[12px]">
+                      <Icon d={DRAWER_ICON.clock} className="size-3.5" />{dayLong(o.delivery_date)}
+                    </span>
+                  )}
+                </div>
+              </div>
+              {o.address && (
+                <a target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(o.address)}`}
+                  className="mt-3.5 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[14px] font-semibold shadow-[inset_0_0_0_1px_var(--line-light)] transition hover:bg-clay/5">
+                  Open in Google Maps <Icon d={DRAWER_ICON.arrow} className="size-4" />
+                </a>
+              )}
+            </section>
+          )}
 
           <section className={`${card} p-4`}>
             <h3 className={label}>{o.cans} {o.cans === 1 ? 'can' : 'cans'}</h3>
@@ -633,13 +741,32 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
               ))}
             </ul>
             <dl className="mt-4 space-y-2 border-t border-line-light pt-3.5 text-[14px]">
-              <div className="flex justify-between"><dt className="text-clay-soft">Delivery</dt><dd className="tabular-nums">{naira(o.fulfilment.fee)}</dd></div>
+              {!isManual && <div className="flex justify-between"><dt className="text-clay-soft">Delivery</dt><dd className="tabular-nums">{naira(o.fulfilment.fee)}</dd></div>}
+              {isManual && menuTotal !== o.amount && <div className="flex justify-between"><dt className="text-clay-soft">Menu price</dt><dd className="tabular-nums text-clay-soft line-through decoration-clay/30">{naira(menuTotal)}</dd></div>}
               <div className="flex items-baseline justify-between"><dt className="font-semibold">Total</dt><dd className="serif text-[22px] tabular-nums">{naira(o.amount)}</dd></div>
               {o.charged_amount != null && o.charged_amount !== o.amount && (
                 <div className="flex justify-between text-[12px] text-clay-soft"><dt>Charged incl. Paystack fee</dt><dd className="tabular-nums">{naira(o.charged_amount)}</dd></div>
               )}
             </dl>
           </section>
+
+          {o.attachments.length > 0 && (
+            <section className={`${card} p-4`}>
+              <h3 className={label}>{o.attachments.length === 1 ? 'Attachment' : 'Attachments'}</h3>
+              <ul className="space-y-2">
+                {o.attachments.map(f => (
+                  <li key={f.id}>
+                    <button type="button" onClick={() => setViewing(f)}
+                      className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-clay/5">
+                      <FileBadge type={f.type} light />
+                      <span className="min-w-0 flex-1"><span className="block truncate text-[14px]">{f.name}</span><span className="text-[12px] text-clay-soft">{fileSize(f.size)}</span></span>
+                      <span className="text-[13px] font-semibold">View</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {o.notes && (
             <section className="rounded-[20px] bg-sun/35 p-4">
@@ -649,7 +776,7 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
           )}
 
           <dl className="space-y-1.5 px-1 pt-2 text-[12px] text-clay-soft">
-            <div className="flex justify-between gap-3"><dt>Payment</dt><dd>{paid && o.paid_at ? `Paid ${when(o.paid_at)}` : 'Not paid'}</dd></div>
+            {!isManual && <div className="flex justify-between gap-3"><dt>Payment</dt><dd>{paid && o.paid_at ? `Paid ${when(o.paid_at)}` : 'Not paid'}</dd></div>}
             <div className="flex items-center justify-between gap-3">
               <dt>Reference</dt>
               <dd className="min-w-0">
@@ -662,25 +789,35 @@ function OrderDrawer({ order: o, onClose, onStatus }: { order: AdminOrder; onClo
               </dd>
             </div>
           </dl>
+
+          {isManual && (
+            <button type="button" onClick={remove} disabled={deleting}
+              className="mt-2 w-full rounded-xl py-2.5 text-[14px] text-[#b42318] transition hover:bg-[#b42318]/8 disabled:opacity-50">
+              {deleting ? 'Deleting…' : 'Delete this sale'}
+            </button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/** Light listbox for an order's status: the trigger shows the current pill, the menu lists the others. */
-function StatusSelect({ value, busy, onChange }: { value: Status; busy: boolean; onChange: (s: Status) => void }) {
-  const options = Object.keys(STATUS_LABEL) as Status[];
+/** Light listbox: the trigger shows the current option, the menu lists them all with a tick on the chosen one. */
+function LightSelect<T extends string>({ label, value, options, onChange, busy = false, hint, compact = false, hideLabel = false }: {
+  label: string; value: T; options: { value: T; node: ReactNode }[]; onChange: (v: T) => void;
+  busy?: boolean; hint?: string; compact?: boolean; hideLabel?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const current = options.find(o => o.value === value) ?? options[0];
 
   useEffect(() => {
     if (!open) return;
-    setActive(Math.max(0, options.indexOf(value)));
+    setActive(Math.max(0, options.findIndex(o => o.value === value)));
     list.current?.focus();
     const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     document.addEventListener('pointerdown', away);
@@ -688,15 +825,15 @@ function StatusSelect({ value, busy, onChange }: { value: Status; busy: boolean;
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const close = () => { setOpen(false); button.current?.focus(); };
-  const pick = (s: Status) => { close(); if (s !== value) onChange(s); };
+  const pick = (v: T) => { close(); if (v !== value) onChange(v); };
   const onKey = (e: ReactKeyboardEvent) => {
     const keys: Record<string, () => void> = {
       ArrowDown: () => setActive(a => Math.min(options.length - 1, a + 1)),
       ArrowUp: () => setActive(a => Math.max(0, a - 1)),
       Home: () => setActive(0),
       End: () => setActive(options.length - 1),
-      Enter: () => pick(options[active]),
-      ' ': () => pick(options[active]),
+      Enter: () => pick(options[active].value),
+      ' ': () => pick(options[active].value),
       Escape: close, // only the menu, not the whole drawer
       Tab: () => setOpen(false),
     };
@@ -707,27 +844,27 @@ function StatusSelect({ value, busy, onChange }: { value: Status; busy: boolean;
 
   return (
     <div ref={root} className="relative">
-      <span id={`${id}-label`} className="mb-1.5 block text-[13px] text-clay-soft">Status</span>
+      <span id={`${id}-label`} className={hideLabel ? 'sr-only' : 'mb-1.5 block text-[13px] text-clay-soft'}>{label}</span>
       <button ref={button} type="button" disabled={busy} aria-haspopup="listbox" aria-expanded={open} aria-labelledby={`${id}-label ${id}-value`}
         onClick={() => setOpen(o => !o)}
         onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); } }}
-        className="flex w-full items-center gap-3 rounded-xl bg-whip-light px-3.5 py-3 text-left shadow-[inset_0_0_0_1px_var(--line-light)] transition hover:shadow-[inset_0_0_0_1px_var(--clay-soft)] focus-visible:shadow-[inset_0_0_0_2px_var(--clay)] focus-visible:outline-none aria-expanded:shadow-[inset_0_0_0_2px_var(--clay)] disabled:opacity-60">
-        <span id={`${id}-value`}><StatusPill status={value} /></span>
-        <span className="ml-auto text-[13px] text-clay-soft">{busy ? 'Saving…' : 'Change'}</span>
-        <svg className={`size-4 flex-none text-clay-soft transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        className={`flex w-full items-center gap-3 bg-whip-light text-left shadow-[inset_0_0_0_1px_var(--line-light)] transition hover:shadow-[inset_0_0_0_1px_var(--clay-soft)] focus-visible:shadow-[inset_0_0_0_2px_var(--clay)] focus-visible:outline-none aria-expanded:shadow-[inset_0_0_0_2px_var(--clay)] disabled:opacity-60 ${compact ? 'rounded-full py-2.5 pr-3.5 pl-4 text-[15px]' : 'rounded-xl px-3.5 py-3'}`}>
+        <span id={`${id}-value`} className="min-w-0 truncate">{current.node}</span>
+        {(busy || hint) && <span className="ml-auto text-[13px] text-clay-soft">{busy ? 'Saving…' : hint}</span>}
+        <svg className={`${busy || hint ? '' : 'ml-auto'} size-4 flex-none text-clay-soft transition-transform ${open ? 'rotate-180' : ''}`} viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
       {open && (
         <ul ref={list} role="listbox" tabIndex={-1} aria-labelledby={`${id}-label`} aria-activedescendant={`${id}-${active}`} onKeyDown={onKey}
-          className="absolute inset-x-0 top-[calc(100%+6px)] z-10 origin-top animate-[pop_.18s_cubic-bezier(.2,.9,.3,1.2)] rounded-2xl bg-whip-light p-1.5 shadow-[0_0_0_1px_var(--line-light),0_18px_40px_rgb(31_40_55/18%)] outline-none">
-          {options.map((s, i) => (
-            <li key={s} id={`${id}-${i}`} role="option" aria-selected={s === value}
-              onPointerMove={() => setActive(i)} onClick={() => pick(s)}
-              className={`flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2 ${i === active ? 'bg-clay/[.06]' : ''}`}>
-              <StatusPill status={s} />
-              {s === value && (
-                <svg className="ml-auto size-4 text-clay" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          className="absolute inset-x-0 top-[calc(100%+6px)] z-20 max-h-80 origin-top animate-[pop_.18s_cubic-bezier(.2,.9,.3,1.2)] overflow-y-auto rounded-2xl bg-whip-light p-1.5 shadow-[0_0_0_1px_var(--line-light),0_18px_40px_rgb(31_40_55/18%)] outline-none">
+          {options.map((o, i) => (
+            <li key={o.value} id={`${id}-${i}`} role="option" aria-selected={o.value === value}
+              onPointerMove={() => setActive(i)} onClick={() => pick(o.value)}
+              className={`flex cursor-pointer items-center gap-3 rounded-[10px] px-2.5 py-2 text-[15px] ${i === active ? 'bg-clay/[.06]' : ''}`}>
+              {o.node}
+              {o.value === value && (
+                <svg className="ml-auto size-4 flex-none text-clay" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}
@@ -735,6 +872,52 @@ function StatusSelect({ value, busy, onChange }: { value: Status; busy: boolean;
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+function StatusSelect({ value, busy, onChange }: { value: Status; busy: boolean; onChange: (s: Status) => void }) {
+  return (
+    <LightSelect label="Status" value={value} busy={busy} hint="Change" onChange={onChange}
+      options={(Object.keys(STATUS_LABEL) as Status[]).map(s => ({ value: s, node: <StatusPill status={s} /> }))} />
+  );
+}
+
+/** Full-screen viewer for a receipt or invoice: PDFs in the browser's PDF viewer, photos as images. */
+function AttachmentViewer({ file, onClose, onSignedOut }: { file: Attachment; onClose: () => void; onSignedOut: () => void }) {
+  const [url, setUrl] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let made = '';
+    fetchAttachment(file.id, onSignedOut)
+      .then(blob => { made = URL.createObjectURL(blob); setUrl(made); })
+      .catch(e => setError((e as Error).message));
+    return () => { if (made) URL.revokeObjectURL(made); };
+  }, [file.id, onSignedOut]);
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); onClose(); } };
+    document.addEventListener('keydown', esc, true);
+    return () => document.removeEventListener('keydown', esc, true);
+  }, [onClose]);
+  const pdf = file.type === 'application/pdf';
+  const btn = 'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold transition';
+  return (
+    <div role="dialog" aria-modal="true" aria-label={file.name} className="fixed inset-0 z-[60] flex flex-col bg-clay/95 text-whip backdrop-blur-sm">
+      <div className="flex items-center gap-3 px-4 py-3 sm:px-6">
+        <FileBadge type={file.type} />
+        <span className="min-w-0 flex-1"><b className="block truncate text-[15px] font-semibold">{file.name}</b><span className="text-[12px] text-whip-dim">{fileSize(file.size)}</span></span>
+        {url && <a href={url} download={file.name} className={`${btn} hidden bg-whip/10 hover:bg-whip/20 sm:inline-flex`}>Download</a>}
+        {url && <a href={url} target="_blank" rel="noreferrer" className={`${btn} bg-whip text-clay hover:bg-sun`}>Open <Icon d={DRAWER_ICON.arrow} className="size-3.5" /></a>}
+        <button type="button" onClick={onClose} aria-label="Close" className="grid size-10 place-items-center rounded-full text-whip-dim hover:bg-whip/10 hover:text-whip">
+          <Icon d={DRAWER_ICON.close} />
+        </button>
+      </div>
+      <div className="grid min-h-0 flex-1 place-items-center px-3 pb-3 sm:px-6 sm:pb-6" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+        {error ? <p className="text-whip-dim">{error}</p>
+          : !url ? <p className="animate-pulse text-whip-dim">Opening…</p>
+          : pdf ? <iframe src={url} title={file.name} className="size-full rounded-xl bg-white" />
+          : <img src={url} alt={file.name} className="max-h-full max-w-full rounded-xl object-contain shadow-[0_20px_60px_rgb(0_0_0/40%)]" />}
+      </div>
     </div>
   );
 }

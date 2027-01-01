@@ -1,5 +1,5 @@
 /** Thin client for the Nest checkout API. */
-const BASE =
+export const API_BASE =
   import.meta.env.VITE_API_URL || (import.meta.env.PROD ? 'https://nitecap-server.onrender.com' : '');
 
 export class ApiError extends Error {
@@ -12,7 +12,7 @@ export async function api<T>(path: string, init: { body?: unknown; token?: strin
   const headers: Record<string, string> = {};
   if (init.body !== undefined) headers['Content-Type'] = 'application/json';
   if (init.token) headers.Authorization = `Bearer ${init.token}`;
-  const response = await fetch(BASE + path, {
+  const response = await fetch(API_BASE + path, {
     method: init.body !== undefined ? 'POST' : 'GET',
     headers,
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
@@ -32,7 +32,7 @@ export async function api<T>(path: string, init: { body?: unknown; token?: strin
  * anyone opens the site so it's awake by the time they reach checkout.
  */
 export function wakeApi() {
-  if (import.meta.env.PROD) fetch(`${BASE}/api/catalog`, { priority: 'low' } as RequestInit).catch(() => {});
+  if (import.meta.env.PROD) fetch(`${API_BASE}/api/catalog`, { priority: 'low' } as RequestInit).catch(() => {});
 }
 
 /** kobo → "₦6,000", or "₦32,987.50" when there are kobo (never "₦32,987.5") */

@@ -121,23 +121,35 @@ const clampKey = (k: string, min: string, max: string) => (k < min ? min : k > m
 const fmt = (k: string, o: Intl.DateTimeFormatOptions) => fromKey(k).toLocaleDateString('en-GB', { timeZone: 'UTC', ...o });
 const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 
-export function DatePicker({ label, name, min, max, defaultValue, required, className = '' }: {
+export function DatePicker({
+  label, name, min, max, defaultValue, required, className = '',
+  legend = 'Earliest available day', placeholder = 'Choose a date', clearable = false, start: firstMonth, onChange,
+}: {
   className?: string; label: string; name: string; min: string; max: string; defaultValue: string; required?: boolean;
+  /** note under the calendar about the dotted first day; null hides both */
+  legend?: string | null;
+  placeholder?: string;
+  /** offer "No date" so an optional date can be emptied again */
+  clearable?: boolean;
+  /** the month shown first while no date is chosen */
+  start?: string;
+  onChange?: (value: string) => void;
 }) {
   const { open, setOpen, close, root, button } = usePopover();
   const id = useId();
   const hidden = useRef<HTMLInputElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(defaultValue);
-  const [cursor, setCursor] = useState(defaultValue);
-  const [view, setView] = useState(monthOf(defaultValue));
+  const home = value || clampKey(firstMonth ?? min, min, max);
+  const [cursor, setCursor] = useState(home);
+  const [view, setView] = useState(monthOf(home));
 
-  useEffect(() => { if (open) { setCursor(value); setView(monthOf(value)); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setCursor(home); setView(monthOf(home)); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { if (open) grid.current?.querySelector<HTMLButtonElement>(`[data-day="${cursor}"]`)?.focus(); }, [open, cursor, view]);
 
   const move = (k: string) => { const c = clampKey(k, min, max); setCursor(c); setView(monthOf(c)); };
   const pick = (k: string) => {
-    setValue(k); close();
+    setValue(k); onChange?.(k); close();
     queueMicrotask(() => touch(hidden.current));
   };
   const onKey = (e: KeyboardEvent) => {
@@ -173,7 +185,7 @@ export function DatePicker({ label, name, min, max, defaultValue, required, clas
           <rect x="3" y="4.5" width="14" height="12.5" rx="2.5" stroke="currentColor" strokeWidth="1.5" />
           <path d="M3 8.5h14M7 2.5v3.5M13 2.5v3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
-        <span id={`${id}-value`}>{fmt(value, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        <span id={`${id}-value`} className={value ? '' : 'text-whip/45'}>{value ? fmt(value, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : placeholder}</span>
         <Chevron open={open} />
       </button>
       <input ref={hidden} className={proxy} tabIndex={-1} aria-hidden="true" name={name} value={value} required={required} onChange={() => {}} />
@@ -205,14 +217,21 @@ export function DatePicker({ label, name, min, max, defaultValue, required, clas
                     ${!inMonth && !sel && !off ? 'text-whip/45' : ''}`}
                 >
                   {Number(k.slice(8))}
-                  {k === min && !sel && <i className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-sun" aria-hidden="true" />}
+                  {legend && k === min && !sel && <i className="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-sun" aria-hidden="true" />}
                 </button>
               );
             })}
           </div>
-          <p className="mt-2.5 flex items-center gap-1.5 px-1 text-xs text-whip-dim">
-            <i className="size-1 rounded-full bg-sun" aria-hidden="true" /> Earliest available day
-          </p>
+          {legend && (
+            <p className="mt-2.5 flex items-center gap-1.5 px-1 text-xs text-whip-dim">
+              <i className="size-1 rounded-full bg-sun" aria-hidden="true" /> {legend}
+            </p>
+          )}
+          {clearable && value && (
+            <button type="button" onClick={() => pick('')} className="mt-2 w-full rounded-xl py-2 text-sm text-whip-dim transition hover:bg-whip/10 hover:text-whip">
+              No date
+            </button>
+          )}
         </div>
       )}
     </div>

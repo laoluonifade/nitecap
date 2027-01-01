@@ -44,7 +44,7 @@ class FakePaystack {
 
 async function reachable(): Promise<boolean> {
   const c = new Client({ connectionString: DB_URL });
-  try { await c.connect(); await c.query('DROP TABLE IF EXISTS orders, admins'); return true; } catch { return false; } finally { await c.end().catch(() => {}); }
+  try { await c.connect(); await c.query('DROP TABLE IF EXISTS attachments, orders, admins'); return true; } catch { return false; } finally { await c.end().catch(() => {}); }
 }
 
 describe('admin dashboard (Postgres)', () => {
@@ -177,6 +177,75 @@ describe('admin dashboard (Postgres)', () => {
     expect((await get('/api/admin/orders?q=buyer2%40example')).body.total).toBe(1);
     expect((await get('/api/admin/orders?q=nobody')).body.total).toBe(0);
     expect((await get('/api/admin/orders?q=%25')).body.total).toBe(0); // % is literal, not a wildcard
+  });
+
+  // ---------- sales logged by hand ----------
+  const lagosDay = (days = 0) => new Date(Date.now() + 3600_000 + days * 86400_000).toISOString().slice(0, 10);
+  const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n');
+  const sale = (extra: Dict = {}) => ({
+    channel: 'in_person', sale_date: lagosDay(-3), items: [{ id: 'long-nite', quantity: 2 }, { id: 'gift-box', quantity: 1 }],
+    total_naira: 40000, customer_name: 'Ada (walk-in)', customer_phone: '0803 000 1111', notes: 'Paid by transfer', ...extra,
+  });
+
+  it_('logs a back-dated in-person sale with a receipt', async () => {
+    const res = await post('/api/admin/orders', sale({ attachments: [{ name: 'receipt.pdf', data: PDF.toString('base64') }] }));
+    expect(res.status).toBe(201);
+    const o = res.body;
+    expect(o.reference).toMatch(/^MN-[a-f0-9]{32}$/);
+    expect(o).toMatchObject({ payment_status: 'paid', status: 'delivered', channel: 'in_person', amount: 4000000, cans: 8, created_by: 'owner', delivery_date: null });
+    expect(o.created_at.slice(0, 10)).toBe(lagosDay(-3));
+    expect(o.items).toEqual([
+      { id: 'long-nite', name: 'Long Nite', quantity: 2, unit_price: 600000 },
+      { id: 'gift-box', name: 'Gift Box', quantity: 1, unit_price: 3000000 },
+    ]);
+    expect(o.attachments).toEqual([{ id: expect.any(String), name: 'receipt.pdf', type: 'application/pdf', size: PDF.length }]);
+
+    const file = await get(`/api/admin/attachments/${o.attachments[0].id}`).buffer(true).parse((r, cb) => {
+      const chunks: Buffer[] = []; r.on('data', (c: Buffer) => chunks.push(c)); r.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toBe('application/pdf');
+    expect(Buffer.compare(file.body as Buffer, PDF)).toBe(0);
+    expect((await request(server).get(`/api/admin/attachments/${o.attachments[0].id}`)).status).toBe(401);
+
+    const list = (await get('/api/admin/orders?status=all&channel=in_person')).body;
+    expect(list.orders.map((x: Dict) => x.reference)).toEqual([o.reference]);
+    const stats = (await get('/api/admin/stats?range=30d')).body;
+    expect(stats.channels).toContainEqual({ channel: 'in_person', orders: 1, revenue: 4000000 });
+    expect(stats.zones.every((z: Dict) => z.label !== '')).toBe(true);
+  });
+
+  it_('refuses future sale dates but allows future delivery dates', async () => {
+    const future = await post('/api/admin/orders', sale({ sale_date: lagosDay(1) }));
+    expect(future.status).toBe(400);
+    expect(future.body.error).toMatch(/future/);
+    const today = await post('/api/admin/orders', sale({ channel: 'whatsapp', sale_date: lagosDay(0), delivery_date: lagosDay(5) }));
+    expect(today.status).toBe(201);
+    expect(today.body).toMatchObject({ status: 'new', delivery_date: lagosDay(5), channel: 'whatsapp' });
+  });
+
+  it_('checks what is being logged', async () => {
+    const bad = async (extra: Dict) => (await post('/api/admin/orders', sale(extra))).status;
+    expect(await bad({ channel: 'website' })).toBe(400);
+    expect(await bad({ items: [] })).toBe(400);
+    expect(await bad({ items: [{ id: 'not-a-can', quantity: 1 }] })).toBe(400);
+    expect(await bad({ items: [{ id: 'long-nite', quantity: 0 }] })).toBe(400);
+    expect(await bad({ total_naira: -5 })).toBe(400);
+    expect(await bad({ total_naira: 12.5 })).toBe(400);
+    expect(await bad({ sale_date: '2026-02-30' })).toBe(400);
+    // an HTML page renamed to .pdf is refused: files are recognised by their contents
+    expect(await bad({ attachments: [{ name: 'receipt.pdf', data: Buffer.from('<html><script>alert(1)</script>').toString('base64') }] })).toBe(400);
+    expect((await post('/api/admin/orders', sale(), false)).status).toBe(401);
+  });
+
+  it_('deletes logged sales, never website orders', async () => {
+    const { body: o } = await post('/api/admin/orders', sale({ attachments: [{ name: 'r.pdf', data: PDF.toString('base64') }] }));
+    expect((await post(`/api/admin/orders/${o.reference}/delete`, {})).status).toBe(200);
+    expect((await get(`/api/admin/orders/${o.reference}`)).status).toBe(404);
+    expect((await get(`/api/admin/attachments/${o.attachments[0].id}`)).status).toBe(404);
+    const web = (await get('/api/admin/orders?status=all&channel=website')).body.orders[0].reference;
+    expect((await post(`/api/admin/orders/${web}/delete`, {})).status).toBe(404);
+    expect((await get(`/api/admin/orders/${web}`)).status).toBe(200);
   });
 
   it_('changing the password signs old sessions out', async () => {

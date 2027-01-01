@@ -3,6 +3,7 @@ import { Problem } from '../common/problem';
 import { Dict, get } from '../common/py';
 import { DbService } from '../db/db.service';
 import { CleanOrder, PRODUCTS } from '../checkout/orders';
+import type { Channel, ManualSale } from './manual-sale';
 
 export const STATUSES = ['new', 'out_for_delivery', 'delivered', 'cancelled'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -21,7 +22,17 @@ interface OrderRow {
   address: string; notes: string; schedule_label: string | null;
   amount: number; charged_amount: number | null;
   created_at: Date; paid_at: Date | null; updated_at: Date;
+  channel: Channel; delivery_date: string | null; created_by: string | null;
+  attachments?: { id: string; name: string; type: string; size: number }[];
 }
+
+/** Every order read goes through this, so attachments (names only, never the bytes) come along. */
+const SELECT = `
+  SELECT orders.*,
+         (SELECT coalesce(json_agg(json_build_object('id', a.id, 'name', a.filename, 'type', a.content_type, 'size', a.size)
+                                   ORDER BY a.created_at), '[]'::json)
+            FROM attachments a WHERE a.order_reference = orders.reference) AS attachments
+    FROM orders`;
 
 /** JSON-safe order for the dashboard (dates as ISO strings). */
 function present(row: OrderRow): Dict {
@@ -34,6 +45,8 @@ function present(row: OrderRow): Dict {
     amount: row.amount, charged_amount: row.charged_amount,
     created_at: row.created_at.toISOString(), paid_at: row.paid_at?.toISOString() ?? null,
     updated_at: row.updated_at.toISOString(),
+    channel: row.channel, delivery_date: row.delivery_date, created_by: row.created_by,
+    attachments: row.attachments ?? [],
   };
 }
 
@@ -89,9 +102,10 @@ export class OrderStore {
     );
   }
 
-  async list(opts: { status: Status | 'unpaid' | 'all'; q: string; page: number }): Promise<Dict> {
+  async list(opts: { status: Status | 'unpaid' | 'all'; q: string; page: number; channel?: Channel | 'all' }): Promise<Dict> {
     const where: string[] = [];
     const params: unknown[] = [];
+    if (opts.channel && opts.channel !== 'all') { params.push(opts.channel); where.push(`channel = $${params.length}`); }
     if (opts.status === 'unpaid') where.push(`payment_status = 'pending'`);
     else {
       where.push(`payment_status = 'paid'`);
@@ -100,30 +114,62 @@ export class OrderStore {
     if (opts.q) {
       params.push(`%${opts.q.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
       const p = `$${params.length}`;
-      where.push(`(reference ILIKE ${p} OR customer_name ILIKE ${p} OR customer_phone ILIKE ${p} OR customer_email ILIKE ${p} OR address ILIKE ${p})`);
+      where.push(`(reference ILIKE ${p} OR customer_name ILIKE ${p} OR customer_phone ILIKE ${p} OR customer_email ILIKE ${p} OR address ILIKE ${p} OR notes ILIKE ${p})`);
     }
     const clause = `WHERE ${where.join(' AND ')}`;
     const [{ total }] = await this.db.query<{ total: number }>(`SELECT count(*)::int AS total FROM orders ${clause}`, params);
     const rows = await this.db.query<OrderRow>(
-      `SELECT * FROM orders ${clause} ORDER BY created_at DESC LIMIT ${PAGE_SIZE} OFFSET $${params.length + 1}`,
+      `${SELECT} ${clause} ORDER BY created_at DESC LIMIT ${PAGE_SIZE} OFFSET $${params.length + 1}`,
       [...params, (opts.page - 1) * PAGE_SIZE],
     );
     return { orders: rows.map(present), total, page: opts.page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
   }
 
   async get(reference: string): Promise<Dict> {
-    const [row] = await this.db.query<OrderRow>('SELECT * FROM orders WHERE reference = $1', [reference]);
+    const [row] = await this.db.query<OrderRow>(`${SELECT} WHERE reference = $1`, [reference]);
     if (!row) throw new Problem('Order not found.', 404);
     return present(row);
   }
 
   async setStatus(reference: string, status: Status): Promise<Dict> {
-    const [row] = await this.db.query<OrderRow>(
-      `UPDATE orders SET status = $2, updated_at = now() WHERE reference = $1 AND payment_status = 'paid' RETURNING *`,
+    const [row] = await this.db.query<{ reference: string }>(
+      `UPDATE orders SET status = $2, updated_at = now() WHERE reference = $1 AND payment_status = 'paid' RETURNING reference`,
       [reference, status],
     );
     if (!row) throw new Problem('Only paid orders can change status.', 404);
-    return present(row);
+    return this.get(reference);
+  }
+
+  /** A sale logged by hand on the dashboard (in person, WhatsApp, ...). It's paid by definition. */
+  async createManual(sale: ManualSale, createdBy: string): Promise<Dict> {
+    await this.db.transaction(async (query) => {
+      await query(
+        `INSERT INTO orders (reference, payment_status, status, customer_name, customer_email, customer_phone, items, cans,
+           fulfilment_id, fulfilment_label, delivery_fee, address, notes, schedule_label, amount, charged_amount,
+           created_at, paid_at, channel, delivery_date, created_by)
+         VALUES ($1, 'paid', $2, $3, '', $4, $5::jsonb, $6, 'manual', '', 0, $7, $8, NULL, $9, NULL, $10, $10, $11, $12, $13)`,
+        [sale.reference, sale.status, sale.customer.name, sale.customer.phone, JSON.stringify(sale.items), sale.cans,
+          sale.address, sale.notes, sale.amount, sale.createdAt, sale.channel, sale.deliveryDate, createdBy],
+      );
+      for (const f of sale.files) {
+        await query('INSERT INTO attachments (order_reference, filename, content_type, size, data) VALUES ($1, $2, $3, $4, $5)',
+          [sale.reference, f.name, f.type, f.data.length, f.data]);
+      }
+    });
+    return this.get(sale.reference);
+  }
+
+  /** Logged sales can be removed (typos happen); website orders can only be cancelled. */
+  async deleteManual(reference: string): Promise<void> {
+    const rows = await this.db.query(`DELETE FROM orders WHERE reference = $1 AND channel <> 'website' RETURNING reference`, [reference]);
+    if (!rows.length) throw new Problem('Only sales logged on the dashboard can be deleted.', 404);
+  }
+
+  async attachment(id: string): Promise<{ filename: string; content_type: string; data: Buffer }> {
+    const [row] = await this.db.query<{ filename: string; content_type: string; data: Buffer }>(
+      'SELECT filename, content_type, data FROM attachments WHERE id = $1', [id]);
+    if (!row) throw new Problem('Attachment not found.', 404);
+    return row;
   }
 
   /** Headline numbers, a daily (or monthly, for all time) revenue series, best sellers and delivery areas. */
@@ -151,7 +197,11 @@ export class OrderStore {
                 coalesce(sum(amount), 0)::float8 AS revenue, count(*)::int AS orders
            FROM orders WHERE ${live} GROUP BY 1 ORDER BY 1`);
 
-    const [[now], [prev], points, products, zones, statuses, [unpaid]] = await Promise.all([
+    const channels = this.db.query<{ channel: Channel; orders: number; revenue: number }>(
+      `SELECT channel, count(*)::int AS orders, coalesce(sum(amount), 0)::float8 AS revenue FROM orders WHERE ${live} ${inRange}
+        GROUP BY 1 ORDER BY revenue DESC, orders DESC`);
+
+    const [[now], [prev], points, products, zones, statuses, [unpaid], byChannel] = await Promise.all([
       totals(inRange),
       totals(prevRange),
       series,
@@ -161,13 +211,14 @@ export class OrderStore {
            FROM orders, jsonb_array_elements(items) AS i WHERE ${live} ${inRange}
           GROUP BY 1 ORDER BY quantity DESC, revenue DESC LIMIT 11`),
       this.db.query<{ label: string; orders: number }>(
-        `SELECT fulfilment_label AS label, count(*)::int AS orders FROM orders WHERE ${live} ${inRange}
+        `SELECT fulfilment_label AS label, count(*)::int AS orders FROM orders WHERE ${live} ${inRange} AND fulfilment_label <> ''
           GROUP BY 1 ORDER BY 2 DESC`),
       this.db.query<{ status: string; orders: number }>(
         `SELECT status, count(*)::int AS orders FROM orders WHERE payment_status = 'paid' GROUP BY 1`),
       this.db.query<{ orders: number }>(
         `SELECT count(*)::int AS orders FROM orders WHERE payment_status = 'pending'
             AND created_at < now() - interval '1 hour' ${inRange}`),
+      channels,
     ]);
 
     const byStatus = Object.fromEntries(STATUSES.map((s) => [s, statuses.find((r) => r.status === s)?.orders ?? 0]));
@@ -176,7 +227,7 @@ export class OrderStore {
       totals: { ...now, average: now.orders ? Math.round(now.revenue / now.orders) : 0 },
       previous: days ? { ...prev, average: prev.orders ? Math.round(prev.revenue / prev.orders) : 0 } : null,
       series: { unit: days ? 'day' : 'month', points },
-      products, zones, statuses: byStatus,
+      products, zones, channels: byChannel, statuses: byStatus,
       to_deliver: byStatus.new + byStatus.out_for_delivery,
       unpaid_checkouts: unpaid.orders,
     };

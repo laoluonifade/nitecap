@@ -5,11 +5,13 @@ import { header, RawRequest, send } from '../common/http';
 import { Problem } from '../common/problem';
 import { DbService } from '../db/db.service';
 import { OrderStore, RANGES, Range, Status, STATUSES } from '../orders/order-store.service';
+import { CHANNELS, type Channel, validateSale } from '../orders/manual-sale';
 import {
   checkLoginAllowed, clearFailures, dummyVerify, issueSession, passwordVersion, readSession, recordFailure, verifyPassword,
 } from './auth';
 
-const REFERENCE = /^NC-[a-f0-9]{32}$/;
+const REFERENCE = /^(NC|MN)-[a-f0-9]{32}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface AdminRow { id: number; username: string; password_hash: string }
 
@@ -74,7 +76,17 @@ export class AdminController {
     const page = Number(q.get('page') ?? '1');
     if (!Number.isInteger(page) || page < 1 || page > 10000) throw new Problem('Invalid page.');
     const search = (q.get('q') ?? '').trim().slice(0, 100);
-    send(res, 200, await this.store.list({ status: status as Status | 'all' | 'unpaid', q: search, page }));
+    const channel = q.get('channel') ?? 'all';
+    if (!['all', 'website', ...CHANNELS].includes(channel)) throw new Problem('Invalid channel.');
+    send(res, 200, await this.store.list({ status: status as Status | 'all' | 'unpaid', q: search, page, channel: channel as Channel | 'all' }));
+  }
+
+  /** Log a sale made outside the website: in person, WhatsApp, Instagram, an event... */
+  @Post('orders')
+  async createSale(@Req() req: RawRequest, @Res() res: Response): Promise<void> {
+    const admin = await this.requireAdmin(req);
+    const sale = validateSale(readJson(req, false));
+    send(res, 201, await this.store.createManual(sale, admin.username));
   }
 
   @Get('orders/:reference')
@@ -91,6 +103,30 @@ export class AdminController {
     const { status } = readJson(req, false);
     if (typeof status !== 'string' || !(STATUSES as readonly string[]).includes(status)) throw new Problem('Invalid status.');
     send(res, 200, await this.store.setStatus(reference, status as Status));
+  }
+
+  @Post('orders/:reference/delete')
+  async deleteSale(@Req() req: RawRequest, @Res() res: Response, @Param('reference') reference: string): Promise<void> {
+    await this.requireAdmin(req);
+    if (!REFERENCE.test(reference)) throw new Problem('Order not found.', 404);
+    readJson(req, false); // same-origin check as every other write
+    await this.store.deleteManual(reference);
+    send(res, 200, { deleted: reference });
+  }
+
+  /** The file itself. The dashboard fetches it with the session token and shows it in a viewer. */
+  @Get('attachments/:id')
+  async attachment(@Req() req: Request, @Res() res: Response, @Param('id') id: string): Promise<void> {
+    await this.requireAdmin(req);
+    if (!UUID.test(id)) throw new Problem('Attachment not found.', 404);
+    const file = await this.store.attachment(id);
+    const ascii = file.filename.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, "'");
+    res.status(200);
+    res.setHeader('Content-Type', file.content_type);
+    res.setHeader('Content-Length', String(file.data.length));
+    res.setHeader('Content-Disposition', `inline; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(file.filename)}`);
+    res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+    res.end(file.data);
   }
 }
 
