@@ -238,6 +238,40 @@ describe('admin dashboard (Postgres)', () => {
     expect((await post('/api/admin/orders', sale(), false)).status).toBe(401);
   });
 
+  it_('edits a logged sale, never a website order', async () => {
+    const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8ffff3f0005fe02fea7d6a4850000000049454e44ae426082', 'hex');
+    const { body: o } = await post('/api/admin/orders', sale({ sale_date: lagosDay(0), attachments: [
+      { name: 'a.pdf', data: PDF.toString('base64') }, { name: 'b.pdf', data: PDF.toString('base64') }] }));
+    await post(`/api/admin/orders/${o.reference}/status`, { status: 'out_for_delivery' });
+    const keep = o.attachments[0].id;
+
+    // same day: the original time stays; status is untouched; b.pdf dropped, a photo added
+    const res = await post(`/api/admin/orders/${o.reference}/edit`, sale({
+      channel: 'chowdeck', sale_date: lagosDay(0), items: [{ id: 'mojito-mood', quantity: 5 }], total_naira: 28000,
+      customer_name: 'Ada Obi', delivery_date: lagosDay(2), keep_attachments: [keep], attachments: [{ name: 'proof.png', data: PNG.toString('base64') }],
+    }));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      reference: o.reference, channel: 'chowdeck', status: 'out_for_delivery', amount: 2800000, cans: 5,
+      customer: { name: 'Ada Obi', email: '', phone: '0803 000 1111' }, delivery_date: lagosDay(2),
+      created_at: o.created_at, created_by: 'owner', updated_by: 'owner',
+    });
+    expect(res.body.items).toEqual([{ id: 'mojito-mood', name: 'Mojito Mood', quantity: 5, unit_price: 600000 }]);
+    expect(res.body.attachments.map((a: Dict) => a.name)).toEqual(['a.pdf', 'proof.png']);
+
+    // moving it to another day re-dates it
+    const moved = await post(`/api/admin/orders/${o.reference}/edit`, sale({ sale_date: lagosDay(-10), keep_attachments: [keep] }));
+    expect(moved.body.created_at.slice(0, 10)).toBe(lagosDay(-10));
+    expect(moved.body.attachments.map((a: Dict) => a.name)).toEqual(['a.pdf']);
+
+    expect((await post(`/api/admin/orders/${o.reference}/edit`, sale({ sale_date: lagosDay(1) }))).status).toBe(400);
+    const six = Array.from({ length: 5 }, (_, i) => ({ name: `${i}.pdf`, data: PDF.toString('base64') }));
+    expect((await post(`/api/admin/orders/${o.reference}/edit`, sale({ keep_attachments: [keep], attachments: six }))).status).toBe(400);
+    expect((await post(`/api/admin/orders/${o.reference}/edit`, sale({ keep_attachments: ['nope'] }))).status).toBe(400);
+    const web = (await get('/api/admin/orders?status=all&channel=website')).body.orders[0].reference;
+    expect((await post(`/api/admin/orders/${web}/edit`, sale())).status).toBe(404);
+  });
+
   it_('deletes logged sales, never website orders', async () => {
     const { body: o } = await post('/api/admin/orders', sale({ attachments: [{ name: 'r.pdf', data: PDF.toString('base64') }] }));
     expect((await post(`/api/admin/orders/${o.reference}/delete`, {})).status).toBe(200);

@@ -105,6 +105,20 @@ export class AdminController {
     send(res, 200, await this.store.setStatus(reference, status as Status));
   }
 
+  /** Correct a logged sale. Same checks as logging one; `keep_attachments` lists files to keep. */
+  @Post('orders/:reference/edit')
+  async editSale(@Req() req: RawRequest, @Res() res: Response, @Param('reference') reference: string): Promise<void> {
+    const admin = await this.requireAdmin(req);
+    if (!/^MN-[a-f0-9]{32}$/.test(reference)) throw new Problem('Only sales logged on the dashboard can be edited.', 404);
+    const body = readJson(req, false);
+    const keep = body.keep_attachments ?? [];
+    if (!Array.isArray(keep) || keep.length > 5 || !keep.every((id) => typeof id === 'string' && UUID.test(id))) {
+      throw new Problem('Invalid attachments.');
+    }
+    const sale = validateSale(body);
+    send(res, 200, await this.store.updateManual(reference, sale, keep as string[], admin.username));
+  }
+
   @Post('orders/:reference/delete')
   async deleteSale(@Req() req: RawRequest, @Res() res: Response, @Param('reference') reference: string): Promise<void> {
     await this.requireAdmin(req);

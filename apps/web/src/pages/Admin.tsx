@@ -109,6 +109,7 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
   const [open, setOpen] = useState<AdminOrder | null>(null);
   const [menu, setMenu] = useState(false);
   const [logging, setLogging] = useState(false);
+  const [editing, setEditing] = useState<AdminOrder | null>(null);
   const [channel, setChannel] = useState<Channel | 'all'>('all');
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -144,6 +145,13 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
     setLogging(false);
     setToast(`Sale logged: ${naira(o.amount)} · ${CHANNEL_LABEL[o.channel]}.`);
     setOpen(o);
+    loadStats(); loadOrders();
+  };
+  const editSale = (sale: NewSale) => call<AdminOrder>(`/api/admin/orders/${editing!.reference}/edit`, sale);
+  const saleEdited = (o: AdminOrder) => {
+    setEditing(null);
+    setOpen(o);
+    setToast('Sale updated.');
     loadStats(); loadOrders();
   };
   const deleteSale = async (o: AdminOrder) => {
@@ -199,8 +207,10 @@ function Dashboard({ me, onSignOut }: { me: Session; onSignOut: () => void }) {
         </div>
       </main>
 
-      {open && <OrderDrawer order={open} onClose={() => setOpen(null)} onStatus={changeStatus} onDelete={deleteSale} onSignedOut={onSignOut} />}
-      {logging && <SaleForm onClose={() => setLogging(false)} onSaved={saleSaved} create={createSale} />}
+      {open && <OrderDrawer order={open} onClose={() => setOpen(null)} onStatus={changeStatus} onDelete={deleteSale} onSignedOut={onSignOut}
+        onEdit={o => { setOpen(null); setEditing(o); }} />}
+      {logging && <SaleForm onClose={() => setLogging(false)} onSaved={saleSaved} save={createSale} />}
+      {editing && <SaleForm key={editing.reference} initial={editing} onClose={() => { setOpen(editing); setEditing(null); }} onSaved={saleEdited} save={editSale} />}
       {toast && (
         <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-full bg-clay px-5 py-3 text-sm text-whip shadow-[0_14px_40px_rgb(0_0_0/30%)] lg:ml-[132px]">{toast}</div>
       )}
@@ -584,11 +594,12 @@ const DRAWER_ICON = {
   copy: 'M9 9h10v10H9zM5 15V5h10',
   check: 'M5 12.5l4.5 4.5L19 7',
   close: 'M6 6l12 12M18 6L6 18',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
 };
 
-function OrderDrawer({ order: o, onClose, onStatus, onDelete, onSignedOut }: {
+function OrderDrawer({ order: o, onClose, onStatus, onDelete, onSignedOut, onEdit }: {
   order: AdminOrder; onClose: () => void; onStatus: (o: AdminOrder, s: Status) => Promise<void>;
-  onDelete: (o: AdminOrder) => Promise<void>; onSignedOut: () => void;
+  onDelete: (o: AdminOrder) => Promise<void>; onSignedOut: () => void; onEdit: (o: AdminOrder) => void;
 }) {
   const [busy, setBusy] = useState<Status | null>(null);
   const [viewing, setViewing] = useState<Attachment | null>(null);
@@ -641,8 +652,14 @@ function OrderDrawer({ order: o, onClose, onStatus, onDelete, onSignedOut }: {
           <div className="min-w-0 flex-1">
             <h2 id="drawer-title" className="truncate text-[26px] leading-tight">{nameOf(o)}</h2>
             <p className="mt-1 text-[13px] text-clay-soft">{isManual ? 'Sold' : 'Placed'} {placed(o)} · <b className="font-semibold text-clay tabular-nums">{naira(o.amount)}</b></p>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><ChannelTag channel={o.channel} />{o.created_by && <span className="text-[12px] text-clay-soft">· logged by {o.created_by}</span>}</p>
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1"><ChannelTag channel={o.channel} />{o.created_by && <span className="text-[12px] text-clay-soft">· logged by {o.created_by}</span>}{o.updated_by && <span className="text-[12px] text-clay-soft">· edited by {o.updated_by}</span>}</p>
           </div>
+          {isManual && (
+            <button type="button" onClick={() => onEdit(o)}
+              className="flex h-10 flex-none items-center gap-1.5 rounded-full px-3.5 text-[14px] font-semibold shadow-[inset_0_0_0_1px_var(--line-light)] transition hover:bg-clay/6">
+              <Icon d={DRAWER_ICON.edit} className="size-4" /> Edit
+            </button>
+          )}
           <button type="button" onClick={onClose} aria-label="Close"
             className="grid size-10 flex-none place-items-center rounded-full text-clay-soft transition hover:bg-clay/6 hover:text-clay">
             <Icon d={DRAWER_ICON.close} />

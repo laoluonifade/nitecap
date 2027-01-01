@@ -3,7 +3,7 @@ import { Problem } from '../common/problem';
 import { Dict, get } from '../common/py';
 import { DbService } from '../db/db.service';
 import { CleanOrder, PRODUCTS } from '../checkout/orders';
-import type { Channel, ManualSale } from './manual-sale';
+import { MAX_FILES, type Channel, type ManualSale } from './manual-sale';
 
 export const STATUSES = ['new', 'out_for_delivery', 'delivered', 'cancelled'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -22,7 +22,7 @@ interface OrderRow {
   address: string; notes: string; schedule_label: string | null;
   amount: number; charged_amount: number | null;
   created_at: Date; paid_at: Date | null; updated_at: Date;
-  channel: Channel; delivery_date: string | null; created_by: string | null;
+  channel: Channel; delivery_date: string | null; created_by: string | null; updated_by: string | null;
   attachments?: { id: string; name: string; type: string; size: number }[];
 }
 
@@ -45,7 +45,7 @@ function present(row: OrderRow): Dict {
     amount: row.amount, charged_amount: row.charged_amount,
     created_at: row.created_at.toISOString(), paid_at: row.paid_at?.toISOString() ?? null,
     updated_at: row.updated_at.toISOString(),
-    channel: row.channel, delivery_date: row.delivery_date, created_by: row.created_by,
+    channel: row.channel, delivery_date: row.delivery_date, created_by: row.created_by, updated_by: row.updated_by,
     attachments: row.attachments ?? [],
   };
 }
@@ -157,6 +157,36 @@ export class OrderStore {
       }
     });
     return this.get(sale.reference);
+  }
+
+  /**
+   * Correct a logged sale. Status is left alone (it has its own control). If the day of the sale is
+   * unchanged the original time is kept. `keep` lists the attachments to keep; the rest are removed.
+   */
+  async updateManual(reference: string, sale: ManualSale, keep: string[], editor: string): Promise<Dict> {
+    await this.db.transaction(async (query) => {
+      const [current] = await query<{ created_at: Date; day: string }>(
+        `SELECT created_at, to_char(created_at AT TIME ZONE '${TZ}', 'YYYY-MM-DD') AS day
+           FROM orders WHERE reference = $1 AND channel <> 'website' FOR UPDATE`, [reference]);
+      if (!current) throw new Problem('Only sales logged on the dashboard can be edited.', 404);
+      const [{ kept }] = await query<{ kept: number }>(
+        'SELECT count(*)::int AS kept FROM attachments WHERE order_reference = $1 AND id = ANY($2::uuid[])', [reference, keep]);
+      if (kept + sale.files.length > MAX_FILES) throw new Problem(`Attach at most ${MAX_FILES} files.`);
+      const createdAt = current.day === sale.saleDate ? current.created_at : sale.createdAt;
+      await query(
+        `UPDATE orders SET channel = $2, customer_name = $3, customer_phone = $4, items = $5::jsonb, cans = $6, address = $7,
+                notes = $8, amount = $9, created_at = $10, paid_at = $10, delivery_date = $11, updated_by = $12, updated_at = now()
+          WHERE reference = $1`,
+        [reference, sale.channel, sale.customer.name, sale.customer.phone, JSON.stringify(sale.items), sale.cans, sale.address,
+          sale.notes, sale.amount, createdAt, sale.deliveryDate, editor],
+      );
+      await query('DELETE FROM attachments WHERE order_reference = $1 AND NOT (id = ANY($2::uuid[]))', [reference, keep]);
+      for (const f of sale.files) {
+        await query('INSERT INTO attachments (order_reference, filename, content_type, size, data) VALUES ($1, $2, $3, $4, $5)',
+          [reference, f.name, f.type, f.data.length, f.data]);
+      }
+    });
+    return this.get(reference);
   }
 
   /** Logged sales can be removed (typos happen); website orders can only be cancelled. */

@@ -29,6 +29,7 @@ export interface AdminOrder {
   channel: Channel;
   delivery_date: string | null;
   created_by: string | null;
+  updated_by: string | null;
   attachments: Attachment[];
 }
 export interface OrderPage { orders: AdminOrder[]; total: number; page: number; pages: number }
@@ -93,6 +94,8 @@ export interface NewSale {
   delivery_date: string | null;
   notes: string;
   attachments: { name: string; data: string }[];
+  /** editing only: existing files to keep */
+  keep_attachments?: string[];
 }
 
 /** The file bytes, fetched with the session token (a plain link can't carry it). */

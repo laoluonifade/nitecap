@@ -48,6 +48,7 @@ CREATE INDEX IF NOT EXISTS orders_status ON orders (status);
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT 'website';
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_date DATE;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS created_by TEXT;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS updated_by TEXT;
 CREATE INDEX IF NOT EXISTS orders_channel ON orders (channel);
 
 CREATE TABLE IF NOT EXISTS attachments (
