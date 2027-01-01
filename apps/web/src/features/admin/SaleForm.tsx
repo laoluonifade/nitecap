@@ -107,7 +107,7 @@ export function SaleForm({ onClose, onSaved, create }: {
         <header className="flex items-center gap-3 px-5 pt-5 pb-4 sm:px-6">
           <div className="min-w-0 flex-1">
             <h2 id="sale-title" className="text-[26px] leading-tight">Log a sale</h2>
-            <p className="mt-0.5 text-[13px] text-whip-dim">In person, WhatsApp, Instagram or anywhere else.</p>
+            <p className="mt-0.5 text-[13px] text-whip-dim">In person, WhatsApp, Instagram, Chowdeck or anywhere else.</p>
           </div>
           <button type="button" onClick={close} aria-label="Close"
             className="grid size-10 flex-none place-items-center rounded-full text-whip-dim transition hover:bg-whip/10 hover:text-whip">
@@ -117,17 +117,9 @@ export function SaleForm({ onClose, onSaved, create }: {
 
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col" noValidate>
           <div className="flex-1 space-y-7 overflow-y-auto px-5 pt-2 pb-8 sm:px-6">
-            <section>
-              <h3 className={heading} id="channel-label">Where did it sell?</h3>
-              <div role="radiogroup" aria-labelledby="channel-label" className="flex flex-wrap gap-2">
-                {LOGGABLE.map(c => (
-                  <button key={c} type="button" role="radio" aria-checked={channel === c} onClick={() => { setChannel(c); setError(''); }}
-                    className={`rounded-full px-4 py-2.5 text-[14px] transition ${channel === c ? 'bg-whip font-semibold text-clay' : 'bg-whip/10 shadow-[inset_0_0_0_1px_var(--line-dark)] hover:bg-whip/15'}`}>
-                    {CHANNEL_LABEL[c]}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <Select className={field} label="Where did it sell?" name="channel" placeholder="Choose a channel"
+              value={channel} onChange={v => { setChannel(v as Exclude<Channel, 'website'>); setError(''); }}
+              options={LOGGABLE.map(c => ({ value: c, label: CHANNEL_LABEL[c] }))} />
 
             <DatePicker className={field} label="Date of sale" name="sale_date" min="2024-01-01" max={today} defaultValue={today}
               legend={null} onChange={setSaleDate} />

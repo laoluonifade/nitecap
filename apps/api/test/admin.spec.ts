@@ -219,9 +219,9 @@ describe('admin dashboard (Postgres)', () => {
     const future = await post('/api/admin/orders', sale({ sale_date: lagosDay(1) }));
     expect(future.status).toBe(400);
     expect(future.body.error).toMatch(/future/);
-    const today = await post('/api/admin/orders', sale({ channel: 'whatsapp', sale_date: lagosDay(0), delivery_date: lagosDay(5) }));
+    const today = await post('/api/admin/orders', sale({ channel: 'chowdeck', sale_date: lagosDay(0), delivery_date: lagosDay(5) }));
     expect(today.status).toBe(201);
-    expect(today.body).toMatchObject({ status: 'new', delivery_date: lagosDay(5), channel: 'whatsapp' });
+    expect(today.body).toMatchObject({ status: 'new', delivery_date: lagosDay(5), channel: 'chowdeck' });
   });
 
   it_('checks what is being logged', async () => {

@@ -4,7 +4,7 @@ import { BUNDLES, FLAVOURS } from '../data/site';
 import { useTitle } from '../hooks/useTitle';
 import { ApiError } from '../lib/api';
 import {
-  adminApi, CHANNEL_LABEL, dayLong, fetchAttachment, fileSize, login, naira, nairaShort, session, STATUS_LABEL, when,
+  adminApi, CHANNEL_LABEL, dayLong, LOGGABLE, fetchAttachment, fileSize, login, naira, nairaShort, session, STATUS_LABEL, when,
   type AdminOrder, type Attachment, type Channel, type NewSale, type OrderPage, type Range, type Session, type Stats, type Status,
 } from '../features/admin/adminApi';
 import { RevenueChart } from '../features/admin/RevenueChart';
@@ -18,7 +18,7 @@ const nameOf = (o: AdminOrder) => o.customer.name || `${CHANNEL_LABEL[o.channel]
 /** logged sales only have a day; website orders have the exact time */
 const placed = (o: AdminOrder) => (manual(o) ? dayLong(new Date(Date.parse(o.created_at) + 3600_000).toISOString().slice(0, 10)) : when(o.created_at));
 const CHANNEL_DOT: Record<Channel, string> = {
-  website: '#1f2837', in_person: '#f6a21a', whatsapp: '#25d366', instagram: '#d62976', event: '#8b5cf6', other: '#8a8f98',
+  website: '#1f2837', in_person: '#f6a21a', whatsapp: '#25d366', instagram: '#d62976', chowdeck: '#2563eb', event: '#8b5cf6', other: '#8a8f98',
 };
 function ChannelTag({ channel }: { channel: Channel }) {
   return (
@@ -388,7 +388,7 @@ function Orders({ filter, list, q, onSearch, channel, onChannel, counts, onFilte
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
         <div className="sm:w-[190px]">
           <LightSelect compact hideLabel label="Channel" value={channel} onChange={onChannel}
-            options={(['all', 'website', 'in_person', 'whatsapp', 'instagram', 'event', 'other'] as const).map(c => ({
+            options={(['all', 'website', ...LOGGABLE] as const).map(c => ({
               value: c, node: c === 'all' ? <span>All channels</span> : <span className="inline-flex items-center gap-2"><i className="size-2 rounded-full" style={{ background: CHANNEL_DOT[c] }} aria-hidden="true" />{CHANNEL_LABEL[c]}</span>,
             }))} />
         </div>

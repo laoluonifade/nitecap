@@ -5,7 +5,7 @@ import { lagosDate, PRODUCTS } from '../checkout/orders';
 import type { Status } from './order-store.service';
 
 /** Where a hand-logged sale came from. Website orders use 'website' and are never created here. */
-export const CHANNELS = ['in_person', 'whatsapp', 'instagram', 'event', 'other'] as const;
+export const CHANNELS = ['in_person', 'whatsapp', 'instagram', 'chowdeck', 'event', 'other'] as const;
 export type Channel = (typeof CHANNELS)[number] | 'website';
 
 export const MAX_FILES = 5;

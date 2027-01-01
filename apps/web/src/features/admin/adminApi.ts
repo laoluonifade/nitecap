@@ -2,12 +2,12 @@ import { ApiError, API_BASE, api } from '../../lib/api';
 
 export type Status = 'new' | 'out_for_delivery' | 'delivered' | 'cancelled';
 export type Range = '7d' | '30d' | '90d' | 'all';
-export type Channel = 'website' | 'in_person' | 'whatsapp' | 'instagram' | 'event' | 'other';
+export type Channel = 'website' | 'in_person' | 'whatsapp' | 'instagram' | 'chowdeck' | 'event' | 'other';
 export const CHANNEL_LABEL: Record<Channel, string> = {
-  website: 'Website', in_person: 'In person', whatsapp: 'WhatsApp', instagram: 'Instagram', event: 'Event', other: 'Other',
+  website: 'Website', in_person: 'In person', whatsapp: 'WhatsApp', instagram: 'Instagram', chowdeck: 'Chowdeck', event: 'Event', other: 'Other',
 };
 /** the ones a person can log; website orders arrive on their own */
-export const LOGGABLE: Exclude<Channel, 'website'>[] = ['in_person', 'whatsapp', 'instagram', 'event', 'other'];
+export const LOGGABLE: Exclude<Channel, 'website'>[] = ['in_person', 'whatsapp', 'instagram', 'chowdeck', 'event', 'other'];
 export interface Attachment { id: string; name: string; type: string; size: number }
 
 export interface AdminOrder {
